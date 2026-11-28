@@ -11,51 +11,139 @@ use crate::state::AppState;
 use crate::timer::{Phase, TimerSnapshot};
 use crate::window_layout::show_main_window_bottom_right;
 
-const ICON_SIZE: u32 = 32;
+/// Logical size of a small (tray) icon on Windows: SM_CXSMICON at 96 DPI.
+const TRAY_ICON_LOGICAL_SIZE: f64 = 16.0;
 
-/// RGBA disk with 1px edge feather; outside = transparent.
-fn circular_icon_with_size(fill: (u8, u8, u8), pixel_size: u32) -> Image<'static> {
-    let size = pixel_size as i32;
-    let radius = (size as f32) / 2.0 - 1.0;
+const WHITE: Rgb = (255, 255, 255);
+const NEAR_BLACK: Rgb = (28, 28, 28);
+const FOCUS_GREEN: Rgb = (43, 182, 115);
+const BREAK_BLUE: Rgb = (74, 144, 226);
+
+type Rgb = (u8, u8, u8);
+
+/// What the tray icon shows: a filled disk while time runs, a ring while nothing runs
+/// (idle, paused).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrayLook {
+    pub color: Rgb,
+    pub ring: bool,
+}
+
+pub fn tray_look(snapshot: &TimerSnapshot, light_taskbar: bool) -> TrayLook {
+    match snapshot.phase {
+        Phase::Idle => TrayLook {
+            color: if light_taskbar { NEAR_BLACK } else { WHITE },
+            ring: true,
+        },
+        Phase::Focus | Phase::Overtime => TrayLook {
+            color: FOCUS_GREEN,
+            ring: !snapshot.running,
+        },
+        Phase::Break => TrayLook {
+            color: BREAK_BLUE,
+            ring: false,
+        },
+    }
+}
+
+/// Anti-aliased coverage (0..=1) of a disk of `radius` at distance `dist` from its centre.
+fn disk_coverage(dist: f32, radius: f32) -> f32 {
+    (radius - dist + 0.5).clamp(0.0, 1.0)
+}
+
+fn darken(c: Rgb, factor: f32) -> Rgb {
+    let f = |v: u8| (f32::from(v) * factor).round() as u8;
+    (f(c.0), f(c.1), f(c.2))
+}
+
+/// RGBA icon drawn at its final pixel size, so Windows does not rescale (and blur) it.
+/// A ring is about 1/8 of the size thick; on a light taskbar filled disks get a 1 px darker
+/// edge so they do not bleed into the background.
+fn render_icon(look: TrayLook, light_taskbar: bool, size: u32) -> Image<'static> {
+    let n = size as usize;
+    let radius = size as f32 / 2.0 - 0.5;
     let centre = (size as f32 - 1.0) / 2.0;
-    let mut buf = vec![0u8; (size * size * 4) as usize];
-    for y in 0..size {
-        for x in 0..size {
+    let stroke = (size as f32 / 8.0).max(1.5);
+    let edge = darken(look.color, 0.7);
+    let mut buf = vec![0u8; n * n * 4];
+    for y in 0..n {
+        for x in 0..n {
             let dx = x as f32 - centre;
             let dy = y as f32 - centre;
             let dist = (dx * dx + dy * dy).sqrt();
-            let alpha = if dist <= radius - 1.0 {
-                255.0
-            } else if dist <= radius {
-                255.0 * (radius - dist).max(0.0)
+            let outer = disk_coverage(dist, radius);
+            let (rgb, alpha) = if look.ring {
+                (look.color, outer - disk_coverage(dist, radius - stroke))
+            } else if light_taskbar {
+                let core = disk_coverage(dist, radius - 1.0);
+                let mix = |a: u8, b: u8| {
+                    (f32::from(a) * core + f32::from(b) * (1.0 - core)).round() as u8
+                };
+                let rgb = (
+                    mix(look.color.0, edge.0),
+                    mix(look.color.1, edge.1),
+                    mix(look.color.2, edge.2),
+                );
+                (rgb, outer)
             } else {
-                0.0
+                (look.color, outer)
             };
-            let i = ((y * size + x) * 4) as usize;
-            buf[i] = fill.0;
-            buf[i + 1] = fill.1;
-            buf[i + 2] = fill.2;
-            buf[i + 3] = alpha as u8;
+            let i = (y * n + x) * 4;
+            buf[i] = rgb.0;
+            buf[i + 1] = rgb.1;
+            buf[i + 2] = rgb.2;
+            buf[i + 3] = (alpha * 255.0).round() as u8;
         }
     }
-    Image::new_owned(buf, pixel_size, pixel_size)
-}
-
-fn circular_icon(fill: (u8, u8, u8)) -> Image<'static> {
-    circular_icon_with_size(fill, ICON_SIZE)
+    Image::new_owned(buf, size, size)
 }
 
 /// Large idle dot for the window/taskbar icon (Windows scales small tray assets poorly).
 pub fn window_title_icon() -> Image<'static> {
-    circular_icon_with_size((255, 255, 255), 256)
+    render_icon(
+        TrayLook {
+            color: WHITE,
+            ring: false,
+        },
+        false,
+        256,
+    )
 }
 
-pub fn icon_for_phase(phase: Phase) -> Image<'static> {
-    match phase {
-        Phase::Idle => circular_icon((255, 255, 255)),
-        Phase::Focus | Phase::Overtime => circular_icon((43, 182, 115)),
-        Phase::Break => circular_icon((74, 144, 226)),
-    }
+/// Physical pixel size of a tray icon on the primary monitor (16 px at 100%, 20 px at 125%).
+fn tray_icon_size<R: Runtime>(app: &AppHandle<R>) -> u32 {
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    (TRAY_ICON_LOGICAL_SIZE * scale).round().max(16.0) as u32
+}
+
+/// Whether the Windows taskbar uses the light theme (`SystemUsesLightTheme`).
+#[cfg(windows)]
+pub fn light_taskbar() -> bool {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .and_then(|k| k.get_value::<u32, _>("SystemUsesLightTheme"))
+        .map(|v| v != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+pub fn light_taskbar() -> bool {
+    false
+}
+
+pub fn icon_for_snapshot<R: Runtime>(
+    app: &AppHandle<R>,
+    snapshot: &TimerSnapshot,
+) -> Image<'static> {
+    let light = light_taskbar();
+    render_icon(tray_look(snapshot, light), light, tray_icon_size(app))
 }
 
 /// Tooltip shown when hovering the tray icon (Windows / macOS; Linux unsupported by tray-icon),
@@ -65,9 +153,16 @@ pub fn tray_tooltip(snapshot: &TimerSnapshot) -> String {
     match snapshot.phase {
         Phase::Idle => parts.push("Idle".to_string()),
         Phase::Focus | Phase::Break => {
-            let label = if snapshot.phase == Phase::Focus { "Focus" } else { "Break" };
+            let label = if snapshot.phase == Phase::Focus {
+                "Focus"
+            } else {
+                "Break"
+            };
             parts.push(label.to_string());
-            parts.push(format!("{} min left", snapshot.remaining_seconds.div_ceil(60)));
+            parts.push(format!(
+                "{} min left",
+                snapshot.remaining_seconds.div_ceil(60)
+            ));
         }
         Phase::Overtime => {
             parts.push("Overtime".to_string());
@@ -116,7 +211,10 @@ pub fn build_root_menu<R: Runtime>(
 
     if phase == Phase::Idle {
         if let Some(p) = &quick {
-            let text = format!("Start {} ({}m focus / {}m break)", p.name, p.focus_minutes, p.break_minutes);
+            let text = format!(
+                "Start {} ({}m focus / {}m break)",
+                p.name, p.focus_minutes, p.break_minutes
+            );
             let start = MenuItem::with_id(handle, "quick_start", text, true, None::<&str>)?;
             items.push(Box::new(start));
         }
@@ -128,8 +226,10 @@ pub fn build_root_menu<R: Runtime>(
                 MenuItem::with_id(handle, id, text, true, None::<&str>)
             })
             .collect::<tauri::Result<_>>()?;
-        let preset_refs: Vec<&dyn IsMenuItem<R>> =
-            preset_items.iter().map(|i| i as &dyn IsMenuItem<R>).collect();
+        let preset_refs: Vec<&dyn IsMenuItem<R>> = preset_items
+            .iter()
+            .map(|i| i as &dyn IsMenuItem<R>)
+            .collect();
         let presets = Submenu::with_items(
             handle,
             "Start preset",
@@ -140,7 +240,13 @@ pub fn build_root_menu<R: Runtime>(
     }
 
     for (id, label) in session_menu_items(&snapshot) {
-        items.push(Box::new(MenuItem::with_id(handle, id, label, true, None::<&str>)?));
+        items.push(Box::new(MenuItem::with_id(
+            handle,
+            id,
+            label,
+            true,
+            None::<&str>,
+        )?));
     }
 
     let sep = PredefinedMenuItem::separator(handle)?;
@@ -197,21 +303,18 @@ pub fn handle_menu_event<R: Runtime>(
             }
         }
         "stop" => {
-            let phase = {
+            {
                 let mut c = match state.inner.lock() {
                     Ok(g) => g,
                     Err(_) => return,
                 };
                 if c.timer.phase() == Phase::Overtime {
-                    let snap = crate::finalize_overtime_session(&mut c);
-                    snap.phase
+                    crate::finalize_overtime_session(&mut c);
                 } else {
                     c.timer = c.timer.clone().stop();
                     c.focus_started_at = None;
-                    Phase::Idle
                 }
-            };
-            let _ = set_tray_icon_phase(app, phase);
+            }
             let _ = refresh_tray_menu(app, state);
             if let Ok(c) = state.inner.lock() {
                 let snap = c.timer.snapshot();
@@ -220,7 +323,7 @@ pub fn handle_menu_event<R: Runtime>(
             }
         }
         "skip_break" => {
-            let phase = {
+            {
                 let mut c = match state.inner.lock() {
                     Ok(g) => g,
                     Err(_) => return,
@@ -233,12 +336,10 @@ pub fn handle_menu_event<R: Runtime>(
                             Phase::Idle => c.focus_started_at = None,
                             Phase::Break | Phase::Overtime => {}
                         }
-                        c.timer.phase()
                     }
                     Err(_) => return,
                 }
-            };
-            let _ = set_tray_icon_phase(app, phase);
+            }
             let _ = refresh_tray_menu(app, state);
             if let Ok(c) = state.inner.lock() {
                 let snap = c.timer.snapshot();
@@ -281,20 +382,22 @@ fn start_and_notify<R: Runtime>(
             Err(_) => return,
         }
     };
-    let _ = set_tray_icon_phase(app, snap.phase);
     let _ = refresh_tray_menu(app, state);
     let _ = app.emit("timer-tick", &snap);
 }
 
 /// First tray install (setup).
-pub fn install_tray<R: Runtime>(app: &mut tauri::App<R>, state: Arc<AppState>) -> tauri::Result<()> {
+pub fn install_tray<R: Runtime>(
+    app: &mut tauri::App<R>,
+    state: Arc<AppState>,
+) -> tauri::Result<()> {
     let handle = app.handle().clone();
     let menu = build_root_menu(&handle, &state)?;
     let snapshot = {
         let core = state.inner.lock().expect("state mutex poisoned");
         core.timer.snapshot()
     };
-    let icon = icon_for_phase(snapshot.phase);
+    let icon = icon_for_snapshot(&handle, &snapshot);
 
     let state_for_menu = state.clone();
     TrayIconBuilder::with_id("focusdot_tray")
@@ -320,12 +423,38 @@ pub fn install_tray<R: Runtime>(app: &mut tauri::App<R>, state: Arc<AppState>) -
     Ok(())
 }
 
-pub fn refresh_tray_menu<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) -> tauri::Result<()> {
+pub fn refresh_tray_menu<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
+) -> tauri::Result<()> {
     let menu = build_root_menu(app, state)?;
-    let snapshot = state.inner.lock().expect("state mutex poisoned").timer.snapshot();
+    let snapshot = state
+        .inner
+        .lock()
+        .expect("state mutex poisoned")
+        .timer
+        .snapshot();
     if let Some(tray) = app.tray_by_id("focusdot_tray") {
         tray.set_menu(Some(menu))?;
         let _ = tray.set_tooltip(Some(tray_tooltip(&snapshot)));
+        let _ = tray.set_icon(Some(icon_for_snapshot(app, &snapshot)));
+    }
+    Ok(())
+}
+
+/// Redraws the tray icon from the current timer state (after a taskbar theme change).
+pub fn refresh_tray_icon<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
+) -> tauri::Result<()> {
+    let snapshot = state
+        .inner
+        .lock()
+        .expect("state mutex poisoned")
+        .timer
+        .snapshot();
+    if let Some(tray) = app.tray_by_id("focusdot_tray") {
+        tray.set_icon(Some(icon_for_snapshot(app, &snapshot)))?;
     }
     Ok(())
 }
@@ -337,20 +466,112 @@ pub fn set_tray_tooltip<R: Runtime>(app: &AppHandle<R>, text: &str) -> tauri::Re
     Ok(())
 }
 
-pub fn set_tray_icon_phase<R: Runtime>(app: &AppHandle<R>, phase: Phase) -> tauri::Result<()> {
-    if let Some(tray) = app.tray_by_id("focusdot_tray") {
-        tray.set_icon(Some(icon_for_phase(phase)))?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{session_menu_items, tray_tooltip};
+    use super::{
+        render_icon, session_menu_items, tray_look, tray_tooltip, TrayLook, BREAK_BLUE,
+        FOCUS_GREEN, NEAR_BLACK, WHITE,
+    };
     use crate::timer::Timer;
 
+    fn pixel(img: &tauri::image::Image<'_>, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * img.width() + x) * 4) as usize;
+        img.rgba()[i..i + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn idle_is_a_ring_that_follows_the_taskbar_theme() {
+        let idle = Timer::new().snapshot();
+        assert_eq!(
+            tray_look(&idle, false),
+            TrayLook {
+                color: WHITE,
+                ring: true
+            }
+        );
+        assert_eq!(
+            tray_look(&idle, true),
+            TrayLook {
+                color: NEAR_BLACK,
+                ring: true
+            }
+        );
+    }
+
+    #[test]
+    fn paused_focus_is_a_ring_running_focus_and_break_are_disks() {
+        let focus = Timer::new().start_focus(25, 5, 2, false, false).unwrap();
+        assert_eq!(
+            tray_look(&focus.snapshot(), false),
+            TrayLook {
+                color: FOCUS_GREEN,
+                ring: false
+            }
+        );
+        let paused = focus.clone().pause().unwrap();
+        assert_eq!(
+            tray_look(&paused.snapshot(), false),
+            TrayLook {
+                color: FOCUS_GREEN,
+                ring: true
+            }
+        );
+        let brk = focus.tick(25 * 60).timer;
+        assert_eq!(
+            tray_look(&brk.snapshot(), true),
+            TrayLook {
+                color: BREAK_BLUE,
+                ring: false
+            }
+        );
+    }
+
+    #[test]
+    fn ring_has_a_transparent_centre_and_disk_is_filled() {
+        for size in [16, 20, 24, 32] {
+            let ring = render_icon(
+                TrayLook {
+                    color: WHITE,
+                    ring: true,
+                },
+                false,
+                size,
+            );
+            assert_eq!(ring.width(), size);
+            assert_eq!(pixel(&ring, size / 2, size / 2)[3], 0);
+            assert_eq!(pixel(&ring, size / 2, 1)[3], 255);
+            assert_eq!(pixel(&ring, 0, 0)[3], 0);
+
+            let disk = render_icon(
+                TrayLook {
+                    color: FOCUS_GREEN,
+                    ring: false,
+                },
+                false,
+                size,
+            );
+            assert_eq!(pixel(&disk, size / 2, size / 2), [43, 182, 115, 255]);
+        }
+    }
+
+    #[test]
+    fn disk_gets_a_darker_edge_only_on_a_light_taskbar() {
+        let look = TrayLook {
+            color: FOCUS_GREEN,
+            ring: false,
+        };
+        let dark = render_icon(look, false, 20);
+        let light = render_icon(look, true, 20);
+        assert_eq!(pixel(&dark, 10, 0)[..3], [43, 182, 115]);
+        assert!(pixel(&light, 10, 0)[1] < 182);
+        assert_eq!(pixel(&light, 10, 10), [43, 182, 115, 255]);
+    }
+
     fn ids(t: &Timer) -> Vec<&'static str> {
-        session_menu_items(&t.snapshot()).into_iter().map(|(id, _)| id).collect()
+        session_menu_items(&t.snapshot())
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
     }
 
     #[test]
@@ -362,14 +583,28 @@ mod tests {
         assert_eq!(ids(&focus), ["pause", "stop"]);
         assert_eq!(ids(&focus.clone().pause().unwrap()), ["resume", "stop"]);
 
-        let brk = Timer::new().start_focus(1, 1, 2, false, false).unwrap().tick(60).timer;
+        let brk = Timer::new()
+            .start_focus(1, 1, 2, false, false)
+            .unwrap()
+            .tick(60)
+            .timer;
         assert_eq!(ids(&brk), ["skip_break", "stop"]);
 
-        let last_break = Timer::new().start_focus(1, 1, 1, false, false).unwrap().tick(60).timer;
-        assert_eq!(session_menu_items(&last_break.snapshot()), [("skip_break", "End break")]);
+        let last_break = Timer::new()
+            .start_focus(1, 1, 1, false, false)
+            .unwrap()
+            .tick(60)
+            .timer;
+        assert_eq!(
+            session_menu_items(&last_break.snapshot()),
+            [("skip_break", "End break")]
+        );
 
         let overtime = focus.tick(60).timer;
-        assert_eq!(session_menu_items(&overtime.snapshot()), [("stop", "Finish focus")]);
+        assert_eq!(
+            session_menu_items(&overtime.snapshot()),
+            [("stop", "Finish focus")]
+        );
     }
 
     #[test]
@@ -379,15 +614,29 @@ mod tests {
 
     #[test]
     fn tooltip_shows_minutes_left_rounded_up() {
-        let t = Timer::new().start_focus(25, 5, 1, false, false).unwrap().tick(30).timer;
-        assert_eq!(tray_tooltip(&t.snapshot()), "focusdot · Focus · 25 min left");
+        let t = Timer::new()
+            .start_focus(25, 5, 1, false, false)
+            .unwrap()
+            .tick(30)
+            .timer;
+        assert_eq!(
+            tray_tooltip(&t.snapshot()),
+            "focusdot · Focus · 25 min left"
+        );
         let t = t.tick(31).timer;
-        assert_eq!(tray_tooltip(&t.snapshot()), "focusdot · Focus · 24 min left");
+        assert_eq!(
+            tray_tooltip(&t.snapshot()),
+            "focusdot · Focus · 24 min left"
+        );
     }
 
     #[test]
     fn tooltip_shows_cycle_and_pause() {
-        let t = Timer::new().start_focus(25, 5, 4, false, false).unwrap().pause().unwrap();
+        let t = Timer::new()
+            .start_focus(25, 5, 4, false, false)
+            .unwrap()
+            .pause()
+            .unwrap();
         assert_eq!(
             tray_tooltip(&t.snapshot()),
             "focusdot · Focus · 25 min left · 1/4 · paused"
