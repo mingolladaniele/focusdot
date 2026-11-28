@@ -383,7 +383,13 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 .preset-list li:hover .preset-actions,
 .preset-list li:focus-within .preset-actions,
 .preset-list li.is-editing .preset-actions { opacity: 1; }
-/* The inline delete question must stay readable, not fade with the icons. */
+/* The inline delete question must stay readable, not fade with the icons, and it gets
+ * a line of its own: the question plus two words does not fit next to the meta. */
+.preset-list li.is-confirming { flex-wrap: wrap; row-gap: 4px; }
+.preset-list li.is-confirming .preset-actions {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}
 .preset-actions[data-confirming] {
   opacity: 1;
   gap: 8px;
@@ -391,7 +397,6 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 .preset-confirm {
   font-size: 13px;
   color: var(--muted);
-  white-space: nowrap;
 }
 .preset-actions[data-confirming] .btn-link {
   font-size: 13px;

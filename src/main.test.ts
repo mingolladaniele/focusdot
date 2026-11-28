@@ -777,7 +777,10 @@ describe("friction removal", () => {
     openPresets();
 
     await userEvent.click(screen.getAllByRole("button", { name: "Delete preset" })[0]);
+    const row = document.querySelector("#preset-list li")!;
+    expect(row.classList.contains("is-confirming")).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(row.classList.contains("is-confirming")).toBe(false);
 
     expect(invoke).not.toHaveBeenCalledWith("delete_preset", expect.anything());
     expect(screen.getAllByRole("button", { name: "Delete preset" })).toHaveLength(2);

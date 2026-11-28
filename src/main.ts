@@ -494,6 +494,7 @@ async function refreshQuickStartView(): Promise<void> {
 function fillPresetActions(actions: HTMLDivElement, p: PresetRow): void {
   actions.replaceChildren();
   delete actions.dataset.confirming;
+  actions.closest("li")?.classList.remove("is-confirming");
 
   const edit = presetIconButton(ICON_EDIT, "preset-icon-btn preset-icon-btn--edit", "Edit preset");
   edit.addEventListener("click", (event) => {
@@ -527,6 +528,7 @@ function fillPresetActions(actions: HTMLDivElement, p: PresetRow): void {
 function fillDeleteConfirm(actions: HTMLDivElement, p: PresetRow): void {
   actions.replaceChildren();
   actions.dataset.confirming = "true";
+  actions.closest("li")?.classList.add("is-confirming");
 
   const question = document.createElement("span");
   question.className = "preset-confirm";
