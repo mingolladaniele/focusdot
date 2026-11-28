@@ -8,6 +8,7 @@ pub mod stats;
 pub mod storage;
 pub mod timer;
 mod tray;
+mod tray_menu;
 mod window_layout;
 
 use std::sync::Arc;

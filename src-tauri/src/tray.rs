@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use tauri::image::Image;
+#[cfg(not(windows))]
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -10,7 +11,11 @@ use uuid::Uuid;
 use crate::presets::Preset;
 use crate::state::AppState;
 use crate::timer::{Phase, TimerSnapshot};
+#[cfg(windows)]
+use crate::tray_menu::{menu_model, show};
 use crate::window_layout::show_main_window_bottom_right;
+#[cfg(windows)]
+use crate::window_layout::{popup_anchor, usable_area_under_cursor};
 
 /// Logical size of a small (tray) icon on Windows: SM_CXSMICON at 96 DPI.
 const TRAY_ICON_LOGICAL_SIZE: f64 = 16.0;
@@ -208,84 +213,49 @@ pub fn preset_menu_label(name: &str, focus_minutes: u32, break_minutes: u32) -> 
 
 /// Presets listed under "Other presets": the quick start preset would be there twice.
 pub fn other_presets(presets: &[Preset], quick_id: Option<Uuid>) -> Vec<&Preset> {
-    presets
-        .iter()
-        .filter(|p| Some(p.id) != quick_id)
-        .collect()
+    presets.iter().filter(|p| Some(p.id) != quick_id).collect()
 }
 
 /// Build root tray menu (presets submenu + controls).
+#[cfg(not(windows))]
 pub fn build_root_menu<R: Runtime>(
     handle: &AppHandle<R>,
     state: &Arc<AppState>,
 ) -> tauri::Result<Menu<R>> {
-    let core = state.inner.lock().expect("state mutex poisoned");
-    let snapshot = core.timer.snapshot();
-    let phase = snapshot.phase;
-    let presets_snapshot = core.presets.all().to_vec();
-    let quick = core.presets.quick_start().cloned();
-    drop(core);
-
-    let mut items: Vec<Box<dyn IsMenuItem<R>>> = Vec::new();
-
-    if phase == Phase::Idle {
-        if let Some(p) = &quick {
-            let text = quick_start_label(&p.name, p.focus_minutes, p.break_minutes);
-            let start = MenuItem::with_id(handle, "quick_start", text, true, None::<&str>)?;
-            items.push(Box::new(start));
-        }
-        let others = other_presets(&presets_snapshot, quick.as_ref().map(|p| p.id));
-        if !others.is_empty() {
-            let preset_items: Vec<MenuItem<R>> = others
-                .iter()
-                .map(|p| {
-                    let id = format!("preset:{}", p.id);
-                    let text = preset_menu_label(&p.name, p.focus_minutes, p.break_minutes);
-                    MenuItem::with_id(handle, id, text, true, None::<&str>)
-                })
-                .collect::<tauri::Result<_>>()?;
-            let preset_refs: Vec<&dyn IsMenuItem<R>> = preset_items
-                .iter()
-                .map(|i| i as &dyn IsMenuItem<R>)
-                .collect();
-            let presets = Submenu::with_items(handle, "Other presets", true, &preset_refs)?;
-            items.push(Box::new(presets));
-        }
-    }
-
-    for (id, label) in session_menu_items(&snapshot) {
-        items.push(Box::new(MenuItem::with_id(
-            handle,
-            id,
-            label,
-            true,
-            None::<&str>,
-        )?));
-    }
-
-    let sep = PredefinedMenuItem::separator(handle)?;
-    items.push(Box::new(sep));
-    let open = MenuItem::with_id(handle, "dashboard", "Open focusdot", true, None::<&str>)?;
-    items.push(Box::new(open));
-    let settings = MenuItem::with_id(handle, "settings", "Settings", true, None::<&str>)?;
-    items.push(Box::new(settings));
-
-    let sep = PredefinedMenuItem::separator(handle)?;
-    items.push(Box::new(sep));
-
-    let quit = MenuItem::with_id(handle, "exit", "Quit", true, None::<&str>)?;
-    items.push(Box::new(quit));
-
-    let refs: Vec<&dyn IsMenuItem<R>> = items.iter().map(|b| b.as_ref()).collect();
-    Menu::with_items(handle, &refs)
+    let (snapshot, presets, quick) = tray_menu_data(state);
+    let nodes = menu_model(&snapshot, &presets, quick.as_ref());
+    crate::tray_menu::to_menu(handle, &nodes)
 }
 
-pub fn handle_menu_event<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    event: &tauri::menu::MenuEvent,
-) {
-    let id = event.id().as_ref();
+/// Timer state, presets and quick start preset the tray menu is built from.
+fn tray_menu_data(state: &Arc<AppState>) -> (TimerSnapshot, Vec<Preset>, Option<Preset>) {
+    let core = state.inner.lock().expect("state mutex poisoned");
+    (
+        core.timer.snapshot(),
+        core.presets.all().to_vec(),
+        core.presets.quick_start().cloned(),
+    )
+}
+
+/// Open the tray menu anchored to the cursor, inside the usable area.
+#[cfg(windows)]
+fn show_tray_menu<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (Some(usable), Ok(cursor)) = (usable_area_under_cursor(&window), window.cursor_position())
+    else {
+        return;
+    };
+    let anchor = popup_anchor((cursor.x.round() as i32, cursor.y.round() as i32), usable);
+    let (snapshot, presets, quick) = tray_menu_data(state);
+    let nodes = menu_model(&snapshot, &presets, quick.as_ref());
+    if let Some(id) = show(&nodes, anchor) {
+        handle_action(app, state, &id);
+    }
+}
+
+pub fn handle_action<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, id: &str) {
     match id {
         "exit" => app.exit(0),
         "dashboard" => show_view(app, "dashboard"),
@@ -406,33 +376,61 @@ pub fn install_tray<R: Runtime>(
     state: Arc<AppState>,
 ) -> tauri::Result<()> {
     let handle = app.handle().clone();
-    let menu = build_root_menu(&handle, &state)?;
-    let snapshot = {
-        let core = state.inner.lock().expect("state mutex poisoned");
-        core.timer.snapshot()
-    };
+    let snapshot = state
+        .inner
+        .lock()
+        .expect("state mutex poisoned")
+        .timer
+        .snapshot();
     let icon = icon_for_snapshot(&handle, &snapshot);
 
-    let state_for_menu = state.clone();
-    TrayIconBuilder::with_id("focusdot_tray")
+    let builder = TrayIconBuilder::with_id("focusdot_tray")
         .icon(icon)
-        .tooltip(tray_tooltip(&snapshot))
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_view(tray.app_handle(), "dashboard");
-            }
-        })
-        .on_menu_event(move |app, event| {
-            handle_menu_event(app, &state_for_menu, &event);
-        })
-        .build(app)?;
+        .tooltip(tray_tooltip(&snapshot));
+
+    #[cfg(windows)]
+    let builder = {
+        let state_for_menu = state.clone();
+        builder
+            .show_menu_on_left_click(false)
+            .on_tray_icon_event(move |tray, event| {
+                if let TrayIconEvent::Click {
+                    button,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    match button {
+                        MouseButton::Left => show_view(tray.app_handle(), "dashboard"),
+                        MouseButton::Right => show_tray_menu(tray.app_handle(), &state_for_menu),
+                        _ => {}
+                    }
+                }
+            })
+    };
+
+    #[cfg(not(windows))]
+    let builder = {
+        let state_for_menu = state.clone();
+        builder
+            .menu(&build_root_menu(&handle, &state)?)
+            .show_menu_on_left_click(false)
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    show_view(tray.app_handle(), "dashboard");
+                }
+            })
+            .on_menu_event(move |app, event| {
+                handle_action(app, &state_for_menu, event.id().as_ref());
+            })
+    };
+
+    builder.build(app)?;
 
     Ok(())
 }
@@ -441,6 +439,7 @@ pub fn refresh_tray_menu<R: Runtime>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
 ) -> tauri::Result<()> {
+    #[cfg(not(windows))]
     let menu = build_root_menu(app, state)?;
     let snapshot = state
         .inner
@@ -449,6 +448,7 @@ pub fn refresh_tray_menu<R: Runtime>(
         .timer
         .snapshot();
     if let Some(tray) = app.tray_by_id("focusdot_tray") {
+        #[cfg(not(windows))]
         tray.set_menu(Some(menu))?;
         let _ = tray.set_tooltip(Some(tray_tooltip(&snapshot)));
         let _ = tray.set_icon(Some(icon_for_snapshot(app, &snapshot)));
@@ -683,7 +683,10 @@ mod tests {
 
     #[test]
     fn quick_start_row_shows_name_and_durations() {
-        assert_eq!(quick_start_label("Pomodoro", 25, 5), "Start Pomodoro · 25/5");
+        assert_eq!(
+            quick_start_label("Pomodoro", 25, 5),
+            "Start Pomodoro · 25/5"
+        );
     }
 
     #[test]

@@ -98,6 +98,43 @@ pub fn anchor_bottom_right(usable: Rect, width: i32, height: i32) -> (i32, i32) 
     (x, y)
 }
 
+/// Corner of a popup fixed at a point, plus the directions it grows in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PopupAnchor {
+    pub x: i32,
+    pub y: i32,
+    /// The popup grows upwards from `y` instead of downwards.
+    pub above: bool,
+    /// The popup grows to the left of `x` instead of to the right.
+    pub left_of: bool,
+}
+
+/// Anchor for a popup opened at `cursor` that must stay inside `usable`.
+///
+/// A tray icon lives in the taskbar, so its menu would grow over the bar or past the screen
+/// edge: it opens towards the middle of the area instead, and the anchor point itself is pulled
+/// back inside the usable area when the cursor is on the taskbar.
+pub fn popup_anchor(cursor: (i32, i32), usable: Rect) -> PopupAnchor {
+    let above = cursor.1 > usable.top + usable.height() / 2;
+    let left_of = cursor.0 > usable.left + usable.width() / 2;
+    let x = if left_of {
+        cursor.0.min(usable.right - EDGE_MARGIN)
+    } else {
+        cursor.0.max(usable.left + EDGE_MARGIN)
+    };
+    let y = if above {
+        cursor.1.min(usable.bottom - EDGE_MARGIN)
+    } else {
+        cursor.1.max(usable.top + EDGE_MARGIN)
+    };
+    PopupAnchor {
+        x,
+        y,
+        above,
+        left_of,
+    }
+}
+
 fn rect_of(position: &tauri::PhysicalPosition<i32>, size: &tauri::PhysicalSize<u32>) -> Rect {
     Rect {
         left: position.x,
@@ -185,7 +222,16 @@ fn shell_taskbar() -> Option<Taskbar> {
 
 /// Usable rectangle of a monitor, taskbar included.
 fn usable_area_of(monitor: &tauri::Monitor) -> Rect {
-    usable_area(monitor_rect(monitor), work_area_rect(monitor), shell_taskbar())
+    usable_area(
+        monitor_rect(monitor),
+        work_area_rect(monitor),
+        shell_taskbar(),
+    )
+}
+
+/// Usable area of the monitor the cursor is on: the one holding the tray icon.
+pub fn usable_area_under_cursor<R: Runtime>(window: &WebviewWindow<R>) -> Option<Rect> {
+    pick_monitor(window).map(|monitor| usable_area_of(&monitor))
 }
 
 /// Prefer the monitor under the cursor (e.g. tray); else primary; else current.
@@ -193,14 +239,22 @@ fn pick_monitor<R: Runtime>(window: &WebviewWindow<R>) -> Option<tauri::Monitor>
     if let Ok(cursor) = window.cursor_position() {
         if let Ok(monitors) = window.available_monitors() {
             // The cursor over the taskbar is outside the work area but still on its monitor.
-            let under_usable = monitors.iter().find(|m| usable_area_of(m).contains_point(cursor.x, cursor.y));
-            let under_monitor = monitors.iter().find(|m| monitor_rect(m).contains_point(cursor.x, cursor.y));
+            let under_usable = monitors
+                .iter()
+                .find(|m| usable_area_of(m).contains_point(cursor.x, cursor.y));
+            let under_monitor = monitors
+                .iter()
+                .find(|m| monitor_rect(m).contains_point(cursor.x, cursor.y));
             if let Some(m) = under_usable.or(under_monitor) {
                 return Some(m.clone());
             }
         }
     }
-    window.primary_monitor().ok().flatten().or_else(|| window.current_monitor().ok().flatten())
+    window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten())
 }
 
 /// Border and title bar around the client area, in physical pixels.
@@ -266,7 +320,10 @@ pub fn fit_main_window_height<R: Runtime>(window: &WebviewWindow<R>, content_hei
 
 #[cfg(test)]
 mod tests {
-    use super::{anchor_bottom_right, clamp_content_height, usable_area, Edge, Rect, Taskbar};
+    use super::{
+        anchor_bottom_right, clamp_content_height, popup_anchor, usable_area, Edge, PopupAnchor,
+        Rect, Taskbar,
+    };
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect {
@@ -347,7 +404,10 @@ mod tests {
     #[test]
     fn the_window_sits_in_its_own_monitor_with_a_margin() {
         let primary = rect(0, 0, 1920, 1140);
-        assert_eq!(anchor_bottom_right(primary, 543, 442), (1920 - 8 - 543, 1140 - 8 - 442));
+        assert_eq!(
+            anchor_bottom_right(primary, 543, 442),
+            (1920 - 8 - 543, 1140 - 8 - 442)
+        );
 
         let secondary = rect(-1920, 0, 0, 1140);
         assert_eq!(
@@ -361,5 +421,76 @@ mod tests {
         let usable = rect(0, 0, 1920, 560);
         assert_eq!(anchor_bottom_right(usable, 543, 800), (1920 - 8 - 543, 0));
         assert_eq!(anchor_bottom_right(usable, 2000, 800), (0, 0));
+    }
+
+    #[test]
+    fn a_tray_menu_on_the_bottom_bar_opens_upwards_above_the_bar() {
+        // Cursor on the tray icon of an auto-hidden bar: 35 px into the bar itself.
+        let usable = rect(0, 0, 1920, 1140);
+        let anchor = popup_anchor((1870, 1175), usable);
+        assert!(anchor.above);
+        assert!(anchor.left_of);
+        assert_eq!(anchor.y, 1140 - 8);
+        assert_eq!(anchor.x, 1870);
+    }
+
+    #[test]
+    fn a_tray_menu_on_the_top_bar_opens_downwards() {
+        let usable = rect(0, 40, 1920, 1200);
+        let anchor = popup_anchor((1870, 20), usable);
+        assert!(!anchor.above);
+        assert!(anchor.left_of);
+        assert_eq!(anchor.y, 40 + 8);
+        assert_eq!(anchor.x, 1870);
+    }
+
+    #[test]
+    fn a_tray_menu_on_a_side_bar_opens_towards_the_desktop() {
+        let left_bar = rect(60, 0, 1920, 1200);
+        let anchor = popup_anchor((30, 12), left_bar);
+        assert!(!anchor.left_of);
+        assert!(!anchor.above);
+        assert_eq!(anchor.x, 60 + 8);
+        assert_eq!(anchor.y, 12);
+
+        let right_bar = rect(0, 0, 1860, 1200);
+        let anchor = popup_anchor((1890, 1188), right_bar);
+        assert!(anchor.left_of);
+        assert!(anchor.above);
+        assert_eq!(anchor.x, 1860 - 8);
+        assert_eq!(anchor.y, 1188);
+    }
+
+    #[test]
+    fn a_cursor_inside_the_area_is_used_as_it_is() {
+        let usable = rect(0, 0, 1920, 1140);
+        assert_eq!(
+            popup_anchor((300, 200), usable),
+            PopupAnchor {
+                x: 300,
+                y: 200,
+                above: false,
+                left_of: false
+            }
+        );
+        assert_eq!(
+            popup_anchor((1600, 900), usable),
+            PopupAnchor {
+                x: 1600,
+                y: 900,
+                above: true,
+                left_of: true
+            }
+        );
+    }
+
+    #[test]
+    fn a_second_monitor_keeps_the_menu_in_its_own_area() {
+        let secondary = rect(-1920, 0, 0, 1140);
+        let anchor = popup_anchor((-30, 1175), secondary);
+        assert_eq!(anchor.x, -30);
+        assert_eq!(anchor.y, 1140 - 8);
+        assert!(anchor.above);
+        assert!(anchor.left_of);
     }
 }
