@@ -383,6 +383,24 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 .preset-list li:hover .preset-actions,
 .preset-list li:focus-within .preset-actions,
 .preset-list li.is-editing .preset-actions { opacity: 1; }
+/* The inline delete question must stay readable, not fade with the icons. */
+.preset-actions[data-confirming] {
+  opacity: 1;
+  gap: 8px;
+}
+.preset-confirm {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.preset-actions[data-confirming] .btn-link {
+  font-size: 13px;
+  cursor: pointer;
+}
+.preset-actions[data-confirming] .btn-link-danger {
+  padding: 4px 6px;
+  font-size: 13px;
+}
 
 .preset-icon-btn {
   width: 32px;

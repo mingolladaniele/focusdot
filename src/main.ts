@@ -168,6 +168,8 @@ export function showsStop(snapshot: TimerSnapshot): boolean {
 /** Ignore a second click this soon after the first: the main button changes meaning under the cursor. */
 const MAIN_CLICK_GUARD_MS = 400;
 
+
+
 function presetIconButton(iconSvg: string, className: string, label: string): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -457,6 +459,83 @@ async function refreshQuickStartView(): Promise<void> {
   }
 }
 
+/** Edit and delete icons of one preset row. Every button is type="button": a preset row
+ * lives next to the new-preset form and must never submit it (which would trigger the
+ * browser validation bubble on the empty required Name field). */
+function fillPresetActions(actions: HTMLDivElement, p: PresetRow): void {
+  actions.replaceChildren();
+  delete actions.dataset.confirming;
+
+  const edit = presetIconButton(ICON_EDIT, "preset-icon-btn preset-icon-btn--edit", "Edit preset");
+  edit.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const hid = document.querySelector<HTMLInputElement>("#preset-id");
+    const nameIn = document.querySelector<HTMLInputElement>("#preset-name");
+    const fm = document.querySelector<HTMLInputElement>("#focus-minutes");
+    const bm = document.querySelector<HTMLInputElement>("#break-minutes");
+    const cy = document.querySelector<HTMLInputElement>("#cycles");
+    if (hid) hid.value = p.id;
+    if (nameIn) nameIn.value = p.name;
+    if (fm) fm.value = String(p.focusMinutes);
+    if (bm) bm.value = String(p.breakMinutes);
+    if (cy) cy.value = String(p.cycles);
+    setPresetEditingMode(p);
+    nameIn?.focus();
+  });
+  actions.appendChild(edit);
+
+  const del = presetIconButton(ICON_DELETE, "preset-icon-btn preset-icon-btn--delete", "Delete preset");
+  del.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fillDeleteConfirm(actions, p);
+  });
+  actions.appendChild(del);
+}
+
+/** Ask before deleting, inline in the row: a confirm dialog the user can see and undo. */
+function fillDeleteConfirm(actions: HTMLDivElement, p: PresetRow): void {
+  actions.replaceChildren();
+  actions.dataset.confirming = "true";
+
+  const question = document.createElement("span");
+  question.className = "preset-confirm";
+  question.textContent = `Delete "${p.name}"?`;
+
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = "btn-link-danger";
+  confirm.textContent = "Delete";
+  confirm.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    confirm.disabled = true;
+    try {
+      await invoke("delete_preset", { id: p.id });
+    } catch (error) {
+      confirm.disabled = false;
+      const errorEl = document.querySelector<HTMLElement>("#preset-error");
+      if (errorEl) errorEl.textContent = String(error);
+      return;
+    }
+    await loadPresets();
+    await refreshQuickStartView();
+  });
+
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "btn-link";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fillPresetActions(actions, p);
+  });
+
+  actions.append(question, confirm, cancel);
+}
+
 async function loadPresets(): Promise<void> {
   const list = document.querySelector<HTMLUListElement>("#preset-list");
   if (!list) return;
@@ -480,30 +559,7 @@ async function loadPresets(): Promise<void> {
 
     const actions = document.createElement("div");
     actions.className = "preset-actions";
-
-    const edit = presetIconButton(ICON_EDIT, "preset-icon-btn preset-icon-btn--edit", "Edit preset");
-    edit.addEventListener("click", () => {
-      const hid = document.querySelector<HTMLInputElement>("#preset-id");
-      const nameIn = document.querySelector<HTMLInputElement>("#preset-name");
-      const fm = document.querySelector<HTMLInputElement>("#focus-minutes");
-      const bm = document.querySelector<HTMLInputElement>("#break-minutes");
-      const cy = document.querySelector<HTMLInputElement>("#cycles");
-      if (hid) hid.value = p.id;
-      if (nameIn) nameIn.value = p.name;
-      if (fm) fm.value = String(p.focusMinutes);
-      if (bm) bm.value = String(p.breakMinutes);
-      if (cy) cy.value = String(p.cycles);
-      setPresetEditingMode(p);
-      nameIn?.focus();
-    });
-    actions.appendChild(edit);
-    const del = presetIconButton(ICON_DELETE, "preset-icon-btn preset-icon-btn--delete", "Delete preset");
-    bindConfirmClick(del, { title: `Click again to delete "${p.name}"` }, async () => {
-      await invoke("delete_preset", { id: p.id });
-      await loadPresets();
-      await refreshQuickStartView();
-    });
-    actions.appendChild(del);
+    fillPresetActions(actions, p);
     li.appendChild(actions);
 
     list.appendChild(li);

@@ -727,16 +727,61 @@ describe("friction removal", () => {
     }
   });
 
-  it("requires a second click to delete a preset", async () => {
+  it("deletes a preset only after the inline confirmation, never through the form", async () => {
+    mockBackend();
+    const base = invoke.getMockImplementation()!;
+    let presets = [pomodoro, deep];
+    invoke.mockImplementation((cmd: string, args?: unknown) => {
+      if (cmd === "list_presets") return Promise.resolve(presets);
+      if (cmd === "delete_preset") {
+        const id = (args as { id: string }).id;
+        presets = presets.filter((p) => p.id !== id);
+        return Promise.resolve(null);
+      }
+      return base(cmd, args);
+    });
+    await bootstrap();
+    openPresets();
+
+    const form = document.querySelector<HTMLFormElement>("#preset-form")!;
+    expect(form.noValidate).toBe(true);
+    let submitted = 0;
+    form.addEventListener("submit", () => {
+      submitted++; // only the Save button may submit; a preset row never does
+    });
+
+    const del = screen.getAllByRole("button", { name: "Delete preset" })[0] as HTMLButtonElement;
+    expect(del.type).toBe("button");
+    const edit = screen.getAllByRole("button", { name: "Edit preset" })[0] as HTMLButtonElement;
+    expect(edit.type).toBe("button");
+
+    await userEvent.click(del);
+    expect(invoke).not.toHaveBeenCalledWith("delete_preset", expect.anything());
+    expect(screen.getByTestId("preset-list").textContent).toContain('Delete "Pomodoro"?');
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(invoke).toHaveBeenCalledWith("delete_preset", { id: "p1" });
+    expect(document.querySelectorAll("#preset-list li")).toHaveLength(1);
+    expect(document.querySelector("#preset-list")?.textContent).not.toContain("Pomodoro");
+    const chips = Array.from(document.querySelectorAll("[data-testid='preset-chips'] .chip"));
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(["Deep work50/10"]);
+    expect(submitted).toBe(0);
+    expect(invoke).not.toHaveBeenCalledWith("save_preset", expect.anything());
+    // The browser bubble only shows when a form submits; nothing here may submit.
+    expect(document.querySelector("#preset-error")?.textContent).toBe("");
+  });
+
+  it("cancels a preset deletion and keeps the icons", async () => {
     mockBackend();
     await bootstrap();
     openPresets();
-    const del = screen.getAllByRole("button", { name: "Delete preset" })[0];
 
-    await userEvent.click(del);
-    expect(invoke).not.toHaveBeenCalledWith("delete_preset", { id: "p1" });
-    await userEvent.click(del);
-    expect(invoke).toHaveBeenCalledWith("delete_preset", { id: "p1" });
+    await userEvent.click(screen.getAllByRole("button", { name: "Delete preset" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(invoke).not.toHaveBeenCalledWith("delete_preset", expect.anything());
+    expect(screen.getAllByRole("button", { name: "Delete preset" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("names the preset being edited and marks its row", async () => {
