@@ -207,7 +207,7 @@ pub fn preset_menu_label(name: &str, focus_minutes: u32, break_minutes: u32) -> 
 }
 
 /// Presets listed under "Other presets": the quick start preset would be there twice.
-pub fn other_presets<'a>(presets: &'a [Preset], quick_id: Option<Uuid>) -> Vec<&'a Preset> {
+pub fn other_presets(presets: &[Preset], quick_id: Option<Uuid>) -> Vec<&Preset> {
     presets
         .iter()
         .filter(|p| Some(p.id) != quick_id)
@@ -701,7 +701,7 @@ mod tests {
         assert_eq!(others.len(), 1);
         assert_eq!(others[0].name, "Deep work");
 
-        assert!(other_presets(&[pomodoro.clone()], Some(pomodoro.id)).is_empty());
+        assert!(other_presets(std::slice::from_ref(&pomodoro), Some(pomodoro.id)).is_empty());
         assert_eq!(other_presets(&presets, None).len(), 2);
     }
 }

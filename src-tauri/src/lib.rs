@@ -119,7 +119,7 @@ fn save_preset(
         save_json(&core.presets_path, &core.presets).map_err(|e| e.to_string())?;
         p
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     Ok(preset)
 }
 
@@ -134,7 +134,7 @@ fn delete_preset(
         core.presets.remove(id);
         save_json(&core.presets_path, &core.presets).map_err(|e| e.to_string())?;
     }
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -233,7 +233,7 @@ fn start_preset(
         let mut core = state.inner.lock().map_err(|e| e.to_string())?;
         start_preset_in_core(&mut core, id)?
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -247,7 +247,7 @@ fn quick_start(
         let mut core = state.inner.lock().map_err(|e| e.to_string())?;
         quick_start_in_core(&mut core)?
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -263,7 +263,7 @@ fn pause_timer(
         core.timer = timer;
         core.timer.snapshot()
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -279,7 +279,7 @@ fn resume_timer(
         core.timer = timer;
         core.timer.snapshot()
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -299,7 +299,7 @@ fn stop_timer(
             core.timer.snapshot()
         }
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -320,7 +320,7 @@ fn skip_break(
         }
         core.timer.snapshot()
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
