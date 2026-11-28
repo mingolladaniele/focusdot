@@ -168,6 +168,34 @@ export function showsStop(snapshot: TimerSnapshot): boolean {
 /** Ignore a second click this soon after the first: the main button changes meaning under the cursor. */
 const MAIN_CLICK_GUARD_MS = 400;
 
+/** Keys that only make sense in a browser tab, not in a desktop window. */
+const BLOCKED_KEYS = new Set(["f5", "f12"]);
+/** Ctrl+<key> shortcuts for reload, print and view-source. */
+const BLOCKED_CTRL_KEYS = new Set(["p", "r", "u"]);
+/** Ctrl+Shift+<key> shortcuts that open the WebView devtools. */
+const BLOCKED_CTRL_SHIFT_KEYS = new Set(["c", "i", "j"]);
+/** Ctrl+C must keep working: only the Ctrl+Shift variants are intercepted. */
+function isBrowserShortcut(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
+  if (event.ctrlKey && event.shiftKey) return BLOCKED_CTRL_SHIFT_KEYS.has(key);
+  if (event.ctrlKey) return BLOCKED_CTRL_KEYS.has(key);
+  return BLOCKED_KEYS.has(key);
+}
+
+let browserGuardsInstalled = false;
+
+/**
+ * A desktop window is not a browser: no WebView context menu (Back, Refresh, Save as,
+ * Print) and no shortcuts that reload the app or open the devtools.
+ */
+export function installBrowserGuards(): void {
+  if (browserGuardsInstalled) return;
+  browserGuardsInstalled = true;
+  document.addEventListener("contextmenu", (event) => event.preventDefault());
+  document.addEventListener("keydown", (event) => {
+    if (isBrowserShortcut(event)) event.preventDefault();
+  });
+}
 
 
 function presetIconButton(iconSvg: string, className: string, label: string): HTMLButtonElement {
@@ -342,6 +370,7 @@ function markEditingRow(id: string): void {
 
 export async function bootstrap(): Promise<void> {
   document.body.dataset.ready = "true";
+  installBrowserGuards();
   await loadStats();
   await loadPresets();
   await loadQuickStart();

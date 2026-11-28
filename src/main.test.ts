@@ -784,6 +784,27 @@ describe("friction removal", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
+  it("suppresses the WebView context menu and browser shortcuts, keeping copy", async () => {
+    mockBackend();
+    await bootstrap();
+
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+
+    const fire = (key: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+      document.body.dispatchEvent(event);
+      return event;
+    };
+    expect(fire("F12").defaultPrevented).toBe(true);
+    expect(fire("F5").defaultPrevented).toBe(true);
+    expect(fire("I", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+    expect(fire("r", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(fire("c", { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(fire("v", { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
   it("names the preset being edited and marks its row", async () => {
     mockBackend();
     await bootstrap();
