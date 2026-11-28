@@ -68,7 +68,6 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Auto-start next focus after break</span>
-              <span class="toggle-hint">When off, the timer stops after each break until you start again; you can still press Start focus now during a break to continue a multi-cycle plan.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="auto-start-next-focus" />
@@ -78,7 +77,7 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Overtime tracking</span>
-              <span class="toggle-hint">When a focus block ends, keep counting extra time until you press Finish focus. The full session is logged then and break starts.</span>
+              <span class="toggle-hint">Keep counting after 0:00 until you press Finish focus.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="overtime-tracking" />
@@ -87,8 +86,7 @@
           </label>
           <label class="toggle">
             <span class="toggle-text">
-              <span class="toggle-label">Session notifications</span>
-              <span class="toggle-hint">Desktop alerts when a focus or break block ends.</span>
+              <span class="toggle-label">Notifications</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="notifications-enabled" />
@@ -98,17 +96,18 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Launch on Windows startup</span>
-              <span class="toggle-hint">Open focusdot when you sign in.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="launch-startup" />
               <span class="switch-track"><span class="switch-thumb"></span></span>
             </span>
           </label>
+        </div>
+        <div class="toggle-list">
           <div class="toggle toggle--action">
             <span class="toggle-text">
-              <span class="toggle-label">Focus history</span>
-              <span class="toggle-hint">Delete every logged session. Statistics start from zero.</span>
+              <span class="toggle-label">Reset focus history</span>
+              <span class="toggle-hint">Deletes every logged session.</span>
             </span>
             <button type="button" id="reset-history" class="btn-link-danger" title="Delete all focus history">Reset</button>
           </div>

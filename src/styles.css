@@ -319,9 +319,9 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 .btn-link-danger {
   background: none;
   border: 0;
-  padding: 4px 8px;
+  padding: 6px 8px;
   border-radius: var(--radius-sm);
-  color: var(--muted);
+  color: var(--danger);
   font-size: 14px;
   cursor: pointer;
 }

@@ -146,6 +146,15 @@ describe("dashboard layout", () => {
     expect(document.querySelector("[data-testid='sessions-today']")).toBeNull();
   });
 
+  it("keeps hints only where the label alone is not enough", () => {
+    const hints = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-testid='settings-view'] .toggle-hint")
+    ).map((el) => el.textContent);
+    expect(hints).toEqual([
+      "Keep counting after 0:00 until you press Finish focus.",
+      "Deletes every logged session."
+    ]);
+  });
 });
 
 describe("settings window", () => {
