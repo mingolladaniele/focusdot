@@ -8,6 +8,7 @@ pub mod stats;
 pub mod storage;
 pub mod timer;
 mod tray;
+mod tray_menu;
 mod window_layout;
 
 use std::sync::Arc;
@@ -24,12 +25,14 @@ use crate::presets::{Preset, PresetInput};
 use crate::state::AppState;
 use crate::stats::Stats;
 use crate::storage::save_json;
-use crate::timer::{should_emit_periodic_timer_tick, total_focus_duration_minutes, Phase, TimerSnapshot};
-use crate::tray::{
-    install_tray, refresh_tray_menu, set_tray_icon_phase, set_tray_tooltip, tray_tooltip,
-    window_title_icon,
+use crate::timer::{
+    should_emit_periodic_timer_tick, total_focus_duration_minutes, Phase, TimerSnapshot,
 };
-use crate::window_layout::show_main_window_bottom_right;
+use crate::tray::{
+    install_tray, light_taskbar, refresh_tray_icon, refresh_tray_menu, set_tray_tooltip,
+    tray_tooltip, window_title_icon,
+};
+use crate::window_layout::{fit_main_window_height, show_main_window_bottom_right};
 
 /// `FOCUSDOT_DATA_DIR` points the app at a throwaway profile (manual testing without
 /// touching real stats); otherwise data lives under AppData.
@@ -117,7 +120,7 @@ fn save_preset(
         save_json(&core.presets_path, &core.presets).map_err(|e| e.to_string())?;
         p
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     Ok(preset)
 }
 
@@ -132,7 +135,7 @@ fn delete_preset(
         core.presets.remove(id);
         save_json(&core.presets_path, &core.presets).map_err(|e| e.to_string())?;
     }
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -214,7 +217,9 @@ fn set_overtime_tracking_enabled(
 }
 
 #[tauri::command]
-fn get_quick_start_preset(state: tauri::State<'_, Arc<AppState>>) -> Result<Option<Preset>, String> {
+fn get_quick_start_preset(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> Result<Option<Preset>, String> {
     let core = state.inner.lock().map_err(|e| e.to_string())?;
     Ok(core.presets.quick_start().cloned())
 }
@@ -229,8 +234,7 @@ fn start_preset(
         let mut core = state.inner.lock().map_err(|e| e.to_string())?;
         start_preset_in_core(&mut core, id)?
     };
-    set_tray_icon_phase(&app, Phase::Focus).map_err(|e| e.to_string())?;
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -244,8 +248,7 @@ fn quick_start(
         let mut core = state.inner.lock().map_err(|e| e.to_string())?;
         quick_start_in_core(&mut core)?
     };
-    set_tray_icon_phase(&app, Phase::Focus).map_err(|e| e.to_string())?;
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -261,7 +264,7 @@ fn pause_timer(
         core.timer = timer;
         core.timer.snapshot()
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -277,7 +280,7 @@ fn resume_timer(
         core.timer = timer;
         core.timer.snapshot()
     };
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -297,9 +300,7 @@ fn stop_timer(
             core.timer.snapshot()
         }
     };
-    let phase = snapshot.phase;
-    set_tray_icon_phase(&app, phase).map_err(|e| e.to_string())?;
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
 }
@@ -311,11 +312,7 @@ fn skip_break(
 ) -> Result<TimerSnapshot, String> {
     let snapshot = {
         let mut core = state.inner.lock().map_err(|e| e.to_string())?;
-        let timer = core
-            .timer
-            .clone()
-            .skip_break()
-            .map_err(|e| e.to_string())?;
+        let timer = core.timer.clone().skip_break().map_err(|e| e.to_string())?;
         core.timer = timer;
         match core.timer.phase() {
             Phase::Focus => core.focus_started_at = Some(Utc::now()),
@@ -324,10 +321,15 @@ fn skip_break(
         }
         core.timer.snapshot()
     };
-    set_tray_icon_phase(&app, snapshot.phase).map_err(|e| e.to_string())?;
-    refresh_tray_menu(&app, &*state).map_err(|e| e.to_string())?;
+    refresh_tray_menu(&app, &state).map_err(|e| e.to_string())?;
     let _ = app.emit("timer-tick", &snapshot);
     Ok(snapshot)
+}
+
+/// The dashboard reports its content height after every layout change; the window follows it.
+#[tauri::command]
+fn fit_window(window: tauri::WebviewWindow, height: f64) {
+    fit_main_window_height(&window, height);
 }
 
 /// Converts wall-clock readings into whole elapsed seconds, carrying the sub-second remainder.
@@ -338,7 +340,10 @@ pub struct WallClock {
 
 impl WallClock {
     pub fn new(now: SystemTime) -> Self {
-        Self { last: now, carry_ms: 0 }
+        Self {
+            last: now,
+            carry_ms: 0,
+        }
     }
 
     /// Whole seconds elapsed since the previous call. A clock that moves backwards counts as 0.
@@ -357,8 +362,18 @@ fn spawn_timer_loop(state: Arc<AppState>) {
     // neither drifts nor stalls while Windows is suspended.
     let mut clock = WallClock::new(SystemTime::now());
     let mut last_tooltip = String::new();
+    let mut light = light_taskbar();
+    let mut theme_poll: u8 = 0;
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(250));
+        theme_poll = (theme_poll + 1) % 8;
+        if theme_poll == 0 {
+            let now_light = light_taskbar();
+            if now_light != light {
+                light = now_light;
+                let _ = refresh_tray_icon(&state.app, &state);
+            }
+        }
         let elapsed = clock.advance(SystemTime::now());
         if elapsed == 0 {
             continue;
@@ -380,7 +395,6 @@ fn spawn_timer_loop(state: Arc<AppState>) {
                 if notifications_enabled {
                     let _ = notify_overtime_started(&app);
                 }
-                let _ = set_tray_icon_phase(&app, Phase::Overtime);
                 let _ = refresh_tray_menu(&app, &state);
                 let _ = app.emit("timer-tick", &snapshot);
                 continue;
@@ -399,14 +413,12 @@ fn spawn_timer_loop(state: Arc<AppState>) {
                     .remaining_seconds
                     .saturating_div(60)
                     .max(1);
-                let stats = crate::stats::calculate_stats(&core.history, Utc::now());
                 let notifications_enabled = core.settings.notifications_enabled;
                 let app = state.app.clone();
                 drop(core);
                 if notifications_enabled {
-                    let _ = notify_focus_complete(&app, &stats, bm);
+                    let _ = notify_focus_complete(&app, bm);
                 }
-                let _ = set_tray_icon_phase(&app, Phase::Break);
                 let _ = refresh_tray_menu(&app, &state);
                 let _ = app.emit("timer-tick", &snapshot);
                 continue;
@@ -414,14 +426,12 @@ fn spawn_timer_loop(state: Arc<AppState>) {
         }
 
         if old_phase == Phase::Break && core.timer.phase() == Phase::Idle {
-            let stats = crate::stats::calculate_stats(&core.history, Utc::now());
             let notifications_enabled = core.settings.notifications_enabled;
             let app = state.app.clone();
             drop(core);
             if notifications_enabled {
-                let _ = notify_break_complete(&app, &stats);
+                let _ = notify_break_complete(&app);
             }
-            let _ = set_tray_icon_phase(&app, Phase::Idle);
             let _ = refresh_tray_menu(&app, &state);
             let _ = app.emit("timer-tick", &snapshot);
             continue;
@@ -433,7 +443,6 @@ fn spawn_timer_loop(state: Arc<AppState>) {
         }
         drop(core);
         if new_phase != old_phase {
-            let _ = set_tray_icon_phase(&state.app, new_phase);
             let _ = refresh_tray_menu(&state.app, &state);
         }
         if should_emit_periodic_timer_tick(&snapshot) {
@@ -451,19 +460,11 @@ pub fn run() {
     // Single-instance must be the first plugin so a second launch exits and
     // delegates here instead of starting another process (tray/timer/state).
     #[cfg_attr(
-        not(any(
-            target_os = "macos",
-            target_os = "windows",
-            target_os = "linux"
-        )),
+        not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
         allow(unused_mut)
     )]
     let mut builder = tauri::Builder::default();
-    #[cfg(any(
-        target_os = "macos",
-        target_os = "windows",
-        target_os = "linux"
-    ))]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -478,7 +479,8 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let dir = data_dir(&handle).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
-            std::fs::create_dir_all(&dir).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
             let history_path = dir.join("history.json");
             let presets_path = dir.join("presets.json");
             let settings_path = dir.join("settings.json");
@@ -491,7 +493,8 @@ pub fn run() {
             ));
             app.manage(state.clone());
 
-            install_tray(app, state.clone()).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            install_tray(app, state.clone())
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
             spawn_timer_loop(state);
 
             if let Some(win) = app.get_webview_window("main") {
@@ -518,6 +521,7 @@ pub fn run() {
             resume_timer,
             stop_timer,
             skip_break,
+            fit_window,
             autostart::is_autostart_enabled,
             autostart::set_autostart_enabled
         ])
@@ -525,7 +529,12 @@ pub fn run() {
         .expect("failed to build focusdot");
 
     app.run(|handle, event| {
-        if let tauri::RunEvent::WindowEvent { label, event: win_event, .. } = event {
+        if let tauri::RunEvent::WindowEvent {
+            label,
+            event: win_event,
+            ..
+        } = event
+        {
             if label == "main" {
                 match win_event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {

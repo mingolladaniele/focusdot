@@ -9,30 +9,14 @@
   </head>
   <body>
     <main id="app">
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-dot" data-testid="brand-dot" data-phase="Idle"></span>
-          <h1>focusdot</h1>
-        </div>
-        <div class="topbar-right">
-          <span class="status-pill" data-testid="status-pill" data-phase="Idle">
-            <span class="status-pulse" aria-hidden="true"></span>
-            <span class="status-text">Idle</span>
-          </span>
-          <button type="button" id="btn-settings" data-testid="btn-settings" class="icon-btn" aria-label="Settings" title="Settings" aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-          </button>
-        </div>
-      </header>
-
       <div class="view" data-testid="dashboard-view">
 
       <!-- ============ TIMER ============ -->
-      <section class="card timer-card" aria-labelledby="timer-title">
-        <div class="section-head">
-          <h2 id="timer-title">Current session</h2>
-          <p class="phase" data-testid="timer-phase">Idle</p>
-        </div>
+      <section class="card timer-card" aria-label="Timer">
+        <button type="button" id="btn-settings" data-testid="btn-settings" class="icon-btn timer-settings" aria-label="Settings" title="Settings" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+        <p class="phase" data-testid="timer-phase"></p>
         <p class="time" data-testid="timer-display">--:--</p>
         <div class="rail" aria-hidden="true">
           <div class="rail-fill" style="width: 0%"></div>
@@ -49,17 +33,11 @@
 
       <!-- ============ STATS ============ -->
       <section class="card stats-card" aria-label="Statistics">
-        <div class="stats-today">
-          <div class="stats-today-main">
-            <span class="stats-today-value" data-testid="focus-today">0m</span>
-            <span class="stats-today-meta">today · <span data-testid="sessions-today">0</span> <span data-testid="sessions-word">sessions</span></span>
-          </div>
-          <div class="stats-streak" title="Consecutive days with at least one focus session">
-            <span class="stats-streak-value" data-testid="streak-days">—</span>
-            <span class="stats-streak-label">day streak</span>
-          </div>
-        </div>
         <div class="stats-periods">
+          <div class="stats-period">
+            <span class="stats-period-value" data-testid="focus-today">0m</span>
+            <span class="stats-period-label">Today</span>
+          </div>
           <div class="stats-period">
             <span class="stats-period-value" data-testid="focus-this-week">0h 0m</span>
             <span class="stats-period-label">Week</span>
@@ -68,56 +46,13 @@
             <span class="stats-period-value" data-testid="focus-this-month">0h 0m</span>
             <span class="stats-period-label">Month</span>
           </div>
-          <div class="stats-period">
-            <span class="stats-period-value" data-testid="focus-this-year">0h 0m</span>
-            <span class="stats-period-label">Year</span>
+          <div class="stats-period" title="Consecutive days with at least one focus session">
+            <span class="stats-period-value" data-testid="streak-days">0d</span>
+            <span class="stats-period-label">Streak</span>
           </div>
         </div>
       </section>
 
-
-      <!-- ============ PRESETS ============ -->
-      <section class="card collapsible-card" aria-labelledby="presets-title">
-        <details class="collapsible" data-testid="presets-section">
-          <summary class="collapsible-trigger section-head">
-            <h2 id="presets-title">Manage presets</h2>
-            <span class="collapsible-chevron" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </span>
-          </summary>
-          <div class="collapsible-body">
-            <ul id="preset-list" class="preset-list" data-testid="preset-list"></ul>
-
-            <form id="preset-form" class="preset-form">
-              <div class="form-eyebrow">New preset</div>
-              <input type="hidden" id="preset-id" name="presetId" value="" />
-              <label class="field" for="preset-name">
-                <span>Name</span>
-                <input id="preset-name" name="name" placeholder="Deep work" required />
-              </label>
-              <label class="field" for="focus-minutes">
-                <span>Focus minutes</span>
-                <input id="focus-minutes" name="focusMinutes" type="number" min="1" value="25" required />
-              </label>
-              <label class="field" for="break-minutes">
-                <span>Break minutes</span>
-                <input id="break-minutes" name="breakMinutes" type="number" min="1" value="5" required />
-              </label>
-              <label class="field" for="cycles">
-                <span>Cycles</span>
-                <input id="cycles" name="cycles" type="number" min="1" value="1" />
-              </label>
-              <div class="preset-form-actions">
-                <button class="btn btn-primary" type="submit" id="preset-submit">Save preset</button>
-                <button type="button" class="btn btn-link" id="preset-cancel-edit" hidden>Cancel edit</button>
-              </div>
-            </form>
-            <p id="preset-error" class="error" role="alert"></p>
-          </div>
-        </details>
-      </section>
       </div>
 
       <!-- ============ SETTINGS ============ -->
@@ -133,7 +68,6 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Auto-start next focus after break</span>
-              <span class="toggle-hint">When off, the timer stops after each break until you start again; you can still press Start focus now during a break to continue a multi-cycle plan.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="auto-start-next-focus" />
@@ -143,7 +77,7 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Overtime tracking</span>
-              <span class="toggle-hint">When a focus block ends, keep counting extra time until you press Finish focus. The full session is logged then and break starts.</span>
+              <span class="toggle-hint">Keep counting after 0:00 until you press Finish focus.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="overtime-tracking" />
@@ -152,8 +86,7 @@
           </label>
           <label class="toggle">
             <span class="toggle-text">
-              <span class="toggle-label">Session notifications</span>
-              <span class="toggle-hint">Desktop alerts when a focus or break block ends.</span>
+              <span class="toggle-label">Notifications</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="notifications-enabled" />
@@ -163,21 +96,64 @@
           <label class="toggle">
             <span class="toggle-text">
               <span class="toggle-label">Launch on Windows startup</span>
-              <span class="toggle-hint">Open focusdot when you sign in.</span>
             </span>
             <span class="switch">
               <input type="checkbox" id="launch-startup" />
               <span class="switch-track"><span class="switch-thumb"></span></span>
             </span>
           </label>
+        </div>
+        <div class="toggle-list">
           <div class="toggle toggle--action">
             <span class="toggle-text">
-              <span class="toggle-label">Focus history</span>
-              <span class="toggle-hint">Delete every logged session. Statistics start from zero.</span>
+              <span class="toggle-label">Reset focus history</span>
+              <span class="toggle-hint">Deletes every logged session.</span>
             </span>
             <button type="button" id="reset-history" class="btn-link-danger" title="Delete all focus history">Reset</button>
           </div>
         </div>
+        <!-- ============ PRESETS ============ -->
+        <section class="card collapsible-card" aria-labelledby="presets-title">
+          <details class="collapsible" data-testid="presets-section">
+            <summary class="collapsible-trigger section-head">
+              <h2 id="presets-title">Presets</h2>
+              <span class="collapsible-chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </span>
+            </summary>
+            <div class="collapsible-body">
+              <ul id="preset-list" class="preset-list" data-testid="preset-list"></ul>
+
+              <form id="preset-form" class="preset-form" novalidate>
+                <div class="form-eyebrow" id="preset-form-title">New preset</div>
+                <input type="hidden" id="preset-id" name="presetId" value="" />
+                <label class="field" for="preset-name">
+                  <span>Name</span>
+                  <input id="preset-name" name="name" placeholder="Deep work" required />
+                </label>
+                <label class="field" for="focus-minutes">
+                  <span>Focus (min)</span>
+                  <input id="focus-minutes" name="focusMinutes" type="number" min="1" value="25" required />
+                </label>
+                <label class="field" for="break-minutes">
+                  <span>Break (min)</span>
+                  <input id="break-minutes" name="breakMinutes" type="number" min="1" value="5" required />
+                </label>
+                <label class="field" for="cycles">
+                  <span>Cycles</span>
+                  <input id="cycles" name="cycles" type="number" min="1" value="1" />
+                </label>
+                <div class="preset-form-actions">
+                  <button class="btn btn-primary" type="submit" id="preset-submit">Save preset</button>
+                  <button type="button" class="btn btn-link" id="preset-cancel-edit" hidden>Cancel</button>
+                </div>
+              </form>
+              <p id="preset-error" class="error" role="alert"></p>
+            </div>
+          </details>
+        </section>
         <p class="app-version" data-testid="app-version"></p>
       </section>
     </main>

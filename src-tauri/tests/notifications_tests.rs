@@ -1,51 +1,52 @@
-use focusdot::notifications::{break_complete_message, focus_complete_message, NotificationCopy};
-use focusdot::stats::Stats;
+use focusdot::notifications::{
+    break_complete_message, focus_complete_message, overtime_started_message, NotificationCopy,
+};
 
-fn sample_stats() -> Stats {
-    Stats {
-        sessions_today: 2,
-        focus_minutes_today: 50,
-        focus_minutes_this_week: 180,
-        focus_minutes_this_month: 400,
-        focus_minutes_this_year: 1200,
-        current_streak_days: 3,
+fn has_digit(text: &str) -> bool {
+    text.chars().any(|c| c.is_ascii_digit())
+}
+
+#[test]
+fn focus_message_names_the_break_only() {
+    let msg: NotificationCopy = focus_complete_message(5);
+    assert_eq!(msg.title, "Focus done");
+    assert_eq!(msg.body, "5 min break.");
+    assert_eq!(focus_complete_message(1).body, "1 min break.");
+}
+
+#[test]
+fn focus_message_leaves_daily_statistics_out() {
+    let msg = focus_complete_message(25);
+    assert!(!msg.body.contains("today"));
+    assert!(!msg.body.contains("session"));
+}
+
+#[test]
+fn break_message_points_at_the_next_focus_without_numbers() {
+    let msg: NotificationCopy = break_complete_message();
+    assert_eq!(msg.title, "Break over");
+    assert_eq!(msg.body, "Start the next focus when you are ready.");
+    assert!(!has_digit(&msg.body));
+}
+
+#[test]
+fn overtime_message_uses_the_button_name() {
+    let copy = overtime_started_message();
+    assert_eq!(copy.title, "Overtime");
+    assert!(copy.body.contains("Finish focus"));
+    assert!(!copy.body.contains("Stop"));
+}
+
+#[test]
+fn no_message_uses_a_bare_counted_noun() {
+    let copies = [
+        focus_complete_message(5),
+        break_complete_message(),
+        overtime_started_message(),
+    ];
+    for copy in copies {
+        let text = format!("{} {}", copy.title, copy.body).to_lowercase();
+        assert!(!text.contains("1 sessions"), "{text}");
+        assert!(!text.contains("1 days"), "{text}");
     }
-}
-
-#[test]
-fn focus_message_is_short_and_personalized() {
-    let stats = sample_stats();
-    let msg: NotificationCopy = focus_complete_message(&stats, 5);
-    assert!(msg.title.len() <= 32);
-    assert!(msg.body.contains("50"));
-    assert!(msg.body.contains("5"));
-}
-
-#[test]
-fn focus_message_rotation_is_deterministic_by_sessions_today() {
-    let mut stats_a = sample_stats();
-    stats_a.sessions_today = 0;
-    let mut stats_b = sample_stats();
-    stats_b.sessions_today = 3;
-    let a = focus_complete_message(&stats_a, 5);
-    let b = focus_complete_message(&stats_b, 5);
-    assert_eq!(a, b);
-}
-
-#[test]
-fn break_message_is_short_and_includes_stats() {
-    let stats = sample_stats();
-    let msg: NotificationCopy = break_complete_message(&stats);
-    assert!(msg.title.len() <= 32);
-    assert!(msg.body.contains("2"));
-    assert!(msg.body.contains("3"));
-}
-
-#[test]
-fn overtime_started_message_mentions_still_tracking() {
-    let copy = focusdot::notifications::overtime_started_message();
-    assert!(copy.title.to_lowercase().contains("pomodoro")
-        || copy.title.to_lowercase().contains("focus"));
-    assert!(copy.body.to_lowercase().contains("track")
-        || copy.body.to_lowercase().contains("stop"));
 }

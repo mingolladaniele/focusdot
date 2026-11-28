@@ -2,13 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { parsePresetForm } from "./presets";
-import {
-  statFocusTodayValue,
-  statPeriodMinutesValue,
-  statSessionsTodayValue,
-  statSessionsWord,
-  statStreakValue
-} from "./stats";
+import { statFocusTodayValue, statPeriodMinutesValue, statStreakValue } from "./stats";
 
 export type PresetRow = {
   id: string;
@@ -56,8 +50,8 @@ export function shouldRefreshStatsAfterTick(
 }
 
 const PHASE_LABEL: Record<TimerSnapshot["phase"], string> = {
-  Idle: "Idle",
-  Focus: "Focus session",
+  Idle: "",
+  Focus: "Focus",
   Overtime: "Overtime",
   Break: "Break"
 };
@@ -138,7 +132,7 @@ export function mainActionFor(snapshot: TimerSnapshot, quick: PresetRow | null):
     case "Idle":
       if (!quick) return null;
       return {
-        label: `Start ${quick.name}`,
+        label: `Start ${presetLabel(quick)}`,
         title: `${quick.focusMinutes}m focus / ${quick.breakMinutes}m break`,
         icon: ICON_PLAY,
         command: "quick_start"
@@ -173,6 +167,36 @@ export function showsStop(snapshot: TimerSnapshot): boolean {
 
 /** Ignore a second click this soon after the first: the main button changes meaning under the cursor. */
 const MAIN_CLICK_GUARD_MS = 400;
+
+/** Keys that only make sense in a browser tab, not in a desktop window. */
+const BLOCKED_KEYS = new Set(["f5", "f12"]);
+/** Ctrl+<key> shortcuts for reload, print and view-source. */
+const BLOCKED_CTRL_KEYS = new Set(["p", "r", "u"]);
+/** Ctrl+Shift+<key> shortcuts that open the WebView devtools. */
+const BLOCKED_CTRL_SHIFT_KEYS = new Set(["c", "i", "j"]);
+/** Ctrl+C must keep working: only the Ctrl+Shift variants are intercepted. */
+function isBrowserShortcut(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
+  if (event.ctrlKey && event.shiftKey) return BLOCKED_CTRL_SHIFT_KEYS.has(key);
+  if (event.ctrlKey) return BLOCKED_CTRL_KEYS.has(key);
+  return BLOCKED_KEYS.has(key);
+}
+
+let browserGuardsInstalled = false;
+
+/**
+ * A desktop window is not a browser: no WebView context menu (Back, Refresh, Save as,
+ * Print) and no shortcuts that reload the app or open the devtools.
+ */
+export function installBrowserGuards(): void {
+  if (browserGuardsInstalled) return;
+  browserGuardsInstalled = true;
+  document.addEventListener("contextmenu", (event) => event.preventDefault());
+  document.addEventListener("keydown", (event) => {
+    if (isBrowserShortcut(event)) event.preventDefault();
+  });
+}
+
 
 function presetIconButton(iconSvg: string, className: string, label: string): HTMLButtonElement {
   const btn = document.createElement("button");
@@ -211,15 +235,12 @@ function timerProgressPercent(snapshot: TimerSnapshot): number {
 export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
   const phaseEl = document.querySelector<HTMLElement>("[data-testid='timer-phase']");
   const timeEl = document.querySelector<HTMLElement>("[data-testid='timer-display']");
-  const dot = document.querySelector<HTMLElement>("[data-testid='brand-dot']");
   currentSnapshot = snapshot;
   const idle = snapshot.phase === "Idle";
 
   if (phaseEl) {
+    // Idle needs no label: the button names the preset and the digits show its length.
     let label = PHASE_LABEL[snapshot.phase];
-    if (idle && quickStartPreset) {
-      label = `Ready · ${quickStartPreset.name}`;
-    }
     const totalCycles = snapshot.total_cycles ?? 0;
     if (!idle && totalCycles > 1) {
       label = `${label} · ${totalCycles - snapshot.cycles_remaining} of ${totalCycles}`;
@@ -238,9 +259,11 @@ export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
       timeEl.textContent = formatMmSs(snapshot.remaining_seconds);
     }
   }
-  if (dot) {
-    dot.setAttribute("data-phase", snapshot.phase);
-  }
+  // Phase color (green, blue in break) and paused dimming follow from these attributes in styles.css.
+  const app = document.getElementById("app");
+  app?.setAttribute("data-phase", snapshot.phase);
+  app?.setAttribute("data-running", String(idle || snapshot.running));
+
   const settingsTimer = document.querySelector<HTMLElement>("[data-testid='settings-timer']");
   if (settingsTimer) {
     settingsTimer.hidden = idle;
@@ -248,26 +271,7 @@ export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
       settingsTimer.textContent = `${timeEl.textContent}${snapshot.running ? "" : " · paused"}`;
     }
   }
-  const statusPill = document.querySelector<HTMLElement>("[data-testid='status-pill']");
-  const statusText = statusPill?.querySelector<HTMLElement>(".status-text");
   const railFill = document.querySelector<HTMLElement>(".timer-card .rail-fill");
-  if (statusPill) {
-    statusPill.setAttribute("data-phase", snapshot.phase);
-    if (snapshot.phase === "Idle") {
-      statusPill.removeAttribute("data-running");
-    } else {
-      statusPill.setAttribute("data-running", snapshot.running ? "true" : "false");
-    }
-  }
-  if (statusText) {
-    const short: Record<TimerSnapshot["phase"], string> = {
-      Idle: "Idle",
-      Focus: "Focus",
-      Overtime: "Overtime",
-      Break: "Break"
-    };
-    statusText.textContent = short[snapshot.phase];
-  }
   if (railFill) {
     const pct = timerProgressPercent(snapshot);
     railFill.style.width = `${pct}%`;
@@ -302,6 +306,23 @@ export function showView(view: View): void {
   document.getElementById("app")?.scrollIntoView?.({ block: "start" });
 }
 
+/**
+ * The window is as tall as its content: every change of view, phase or open section resizes it
+ * (the backend caps the height and keeps the bottom edge above the taskbar).
+ */
+export function fitWindowToContent(): void {
+  const app = document.getElementById("app");
+  if (!app || typeof ResizeObserver === "undefined") return;
+  let lastHeight = 0;
+  const observer = new ResizeObserver(() => {
+    const height = Math.ceil(app.getBoundingClientRect().height);
+    if (height === lastHeight || height === 0) return;
+    lastHeight = height;
+    void invoke("fit_window", { height }).catch(() => {});
+  });
+  observer.observe(app);
+}
+
 function currentView(): View {
   const settings = document.querySelector<HTMLElement>("[data-testid='settings-view']");
   return settings && !settings.hidden ? "settings" : "dashboard";
@@ -330,15 +351,26 @@ async function bindViews(): Promise<void> {
   }
 }
 
-function setPresetEditingMode(editing: boolean): void {
+/** Pass the preset being edited, or null to go back to creating a new one. */
+function setPresetEditingMode(editing: PresetRow | null): void {
+  const title = document.querySelector<HTMLElement>("#preset-form-title");
   const submit = document.querySelector<HTMLButtonElement>("#preset-submit");
   const cancel = document.querySelector<HTMLButtonElement>("#preset-cancel-edit");
-  if (submit) submit.textContent = editing ? "Update preset" : "Save preset";
+  if (title) title.textContent = editing ? `Edit ${editing.name}` : "New preset";
+  if (submit) submit.textContent = editing ? "Save" : "Save preset";
   if (cancel) cancel.hidden = !editing;
+  markEditingRow(editing?.id ?? "");
+}
+
+function markEditingRow(id: string): void {
+  document.querySelectorAll<HTMLLIElement>("#preset-list li").forEach((li) => {
+    li.classList.toggle("is-editing", id !== "" && li.dataset.id === id);
+  });
 }
 
 export async function bootstrap(): Promise<void> {
   document.body.dataset.ready = "true";
+  installBrowserGuards();
   await loadStats();
   await loadPresets();
   await loadQuickStart();
@@ -349,6 +381,7 @@ export async function bootstrap(): Promise<void> {
   await bindAutostart();
   bindTimerControls();
   await bindViews();
+  fitWindowToContent();
   // Stats are day-based; reopening the dashboard tomorrow must not show yesterday's numbers.
   window.addEventListener("focus", () => {
     void loadStats();
@@ -382,18 +415,12 @@ export async function bootstrap(): Promise<void> {
 
 async function loadStats(): Promise<void> {
   const stats = await invoke<StatsResponse>("get_stats");
-  const sessionsToday = document.querySelector<HTMLElement>("[data-testid='sessions-today']");
   const focusThisWeek = document.querySelector<HTMLElement>("[data-testid='focus-this-week']");
   const focusThisMonth = document.querySelector<HTMLElement>("[data-testid='focus-this-month']");
-  const focusThisYear = document.querySelector<HTMLElement>("[data-testid='focus-this-year']");
   const focusToday = document.querySelector<HTMLElement>("[data-testid='focus-today']");
   const streak = document.querySelector<HTMLElement>("[data-testid='streak-days']");
-  if (sessionsToday) sessionsToday.textContent = statSessionsTodayValue(stats.sessionsToday);
-  const sessionsWord = document.querySelector<HTMLElement>("[data-testid='sessions-word']");
-  if (sessionsWord) sessionsWord.textContent = statSessionsWord(stats.sessionsToday);
   if (focusThisWeek) focusThisWeek.textContent = statPeriodMinutesValue(stats.focusMinutesThisWeek);
   if (focusThisMonth) focusThisMonth.textContent = statPeriodMinutesValue(stats.focusMinutesThisMonth);
-  if (focusThisYear) focusThisYear.textContent = statPeriodMinutesValue(stats.focusMinutesThisYear);
   if (focusToday) focusToday.textContent = statFocusTodayValue(stats.focusMinutesToday);
   if (streak) streak.textContent = statStreakValue(stats.currentStreakDays);
 }
@@ -406,40 +433,48 @@ async function loadQuickStart(): Promise<void> {
   }
 }
 
-/** Idle chips start any preset other than the one behind the main button, in one click. */
+/** A preset named like "25/5" already reads as a duration; showing both would print two numbers. */
+const DURATION_LIKE_NAME = /^\s*\d+\s*(?:[/:x×]\s*\d+)?\s*$/i;
+
+/** Name used in the UI: the preset's own name, or the real lengths when the name is one. */
+export function presetLabel(p: PresetRow): string {
+  return DURATION_LIKE_NAME.test(p.name) ? `${p.focusMinutes}/${p.breakMinutes}` : p.name;
+}
+
+/** Chip text: the label, plus the lengths when the name does not already carry them. */
+export function chipLabel(p: PresetRow): { label: string; detail: string } {
+  const durations = `${p.focusMinutes}/${p.breakMinutes}`;
+  return DURATION_LIKE_NAME.test(p.name)
+    ? { label: durations, detail: "" }
+    : { label: p.name, detail: durations };
+}
+
+/** Idle chips show every preset in list order with its real lengths; the current one is marked. */
 function renderPresetChips(): void {
   const chips = document.querySelector<HTMLElement>("[data-testid='preset-chips']");
   if (!chips) return;
   chips.innerHTML = "";
   for (const p of presetRows) {
-    if (p.id === quickStartPreset?.id) continue;
+    const current = p.id === quickStartPreset?.id;
+    const { label, detail } = chipLabel(p);
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "chip";
+    chip.className = current ? "chip is-active" : "chip";
     chip.title = `Start ${p.name}: ${p.focusMinutes}m focus / ${p.breakMinutes}m break`;
-    chip.textContent = p.name;
-    const detail = document.createElement("small");
-    detail.textContent = `${p.focusMinutes}/${p.breakMinutes}`;
-    chip.appendChild(detail);
+    chip.textContent = label;
+    if (current) chip.setAttribute("aria-current", "true");
+    if (detail) {
+      const small = document.createElement("small");
+      small.textContent = detail;
+      chip.appendChild(small);
+    }
     chip.addEventListener("click", async () => {
       await invoke("start_preset", { id: p.id });
     });
     chips.appendChild(chip);
   }
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "chip chip--add";
-  add.textContent = "+ New preset";
-  add.addEventListener("click", openNewPresetForm);
-  chips.appendChild(add);
 }
 
-function openNewPresetForm(): void {
-  const section = document.querySelector<HTMLDetailsElement>("[data-testid='presets-section']");
-  if (section) section.open = true;
-  const name = document.querySelector<HTMLInputElement>("#preset-name");
-  name?.focus();
-}
 
 /** Re-render the Idle view after presets or the quick-start preset changed. */
 async function refreshQuickStartView(): Promise<void> {
@@ -453,6 +488,85 @@ async function refreshQuickStartView(): Promise<void> {
   }
 }
 
+/** Edit and delete icons of one preset row. Every button is type="button": a preset row
+ * lives next to the new-preset form and must never submit it (which would trigger the
+ * browser validation bubble on the empty required Name field). */
+function fillPresetActions(actions: HTMLDivElement, p: PresetRow): void {
+  actions.replaceChildren();
+  delete actions.dataset.confirming;
+  actions.closest("li")?.classList.remove("is-confirming");
+
+  const edit = presetIconButton(ICON_EDIT, "preset-icon-btn preset-icon-btn--edit", "Edit preset");
+  edit.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const hid = document.querySelector<HTMLInputElement>("#preset-id");
+    const nameIn = document.querySelector<HTMLInputElement>("#preset-name");
+    const fm = document.querySelector<HTMLInputElement>("#focus-minutes");
+    const bm = document.querySelector<HTMLInputElement>("#break-minutes");
+    const cy = document.querySelector<HTMLInputElement>("#cycles");
+    if (hid) hid.value = p.id;
+    if (nameIn) nameIn.value = p.name;
+    if (fm) fm.value = String(p.focusMinutes);
+    if (bm) bm.value = String(p.breakMinutes);
+    if (cy) cy.value = String(p.cycles);
+    setPresetEditingMode(p);
+    nameIn?.focus();
+  });
+  actions.appendChild(edit);
+
+  const del = presetIconButton(ICON_DELETE, "preset-icon-btn preset-icon-btn--delete", "Delete preset");
+  del.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fillDeleteConfirm(actions, p);
+  });
+  actions.appendChild(del);
+}
+
+/** Ask before deleting, inline in the row: a confirm dialog the user can see and undo. */
+function fillDeleteConfirm(actions: HTMLDivElement, p: PresetRow): void {
+  actions.replaceChildren();
+  actions.dataset.confirming = "true";
+  actions.closest("li")?.classList.add("is-confirming");
+
+  const question = document.createElement("span");
+  question.className = "preset-confirm";
+  question.textContent = `Delete "${p.name}"?`;
+
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = "btn-link-danger";
+  confirm.textContent = "Delete";
+  confirm.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    confirm.disabled = true;
+    try {
+      await invoke("delete_preset", { id: p.id });
+    } catch (error) {
+      confirm.disabled = false;
+      const errorEl = document.querySelector<HTMLElement>("#preset-error");
+      if (errorEl) errorEl.textContent = String(error);
+      return;
+    }
+    await loadPresets();
+    await refreshQuickStartView();
+  });
+
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "btn-link";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fillPresetActions(actions, p);
+  });
+
+  actions.append(question, confirm, cancel);
+}
+
 async function loadPresets(): Promise<void> {
   const list = document.querySelector<HTMLUListElement>("#preset-list");
   if (!list) return;
@@ -461,6 +575,7 @@ async function loadPresets(): Promise<void> {
   list.innerHTML = "";
   for (const p of presets) {
     const li = document.createElement("li");
+    li.dataset.id = p.id;
 
     const meta = document.createElement("div");
     meta.className = "preset-meta";
@@ -475,34 +590,12 @@ async function loadPresets(): Promise<void> {
 
     const actions = document.createElement("div");
     actions.className = "preset-actions";
-
-    const edit = presetIconButton(ICON_EDIT, "preset-icon-btn preset-icon-btn--edit", "Edit preset");
-    edit.addEventListener("click", () => {
-      const hid = document.querySelector<HTMLInputElement>("#preset-id");
-      const nameIn = document.querySelector<HTMLInputElement>("#preset-name");
-      const fm = document.querySelector<HTMLInputElement>("#focus-minutes");
-      const bm = document.querySelector<HTMLInputElement>("#break-minutes");
-      const cy = document.querySelector<HTMLInputElement>("#cycles");
-      if (hid) hid.value = p.id;
-      if (nameIn) nameIn.value = p.name;
-      if (fm) fm.value = String(p.focusMinutes);
-      if (bm) bm.value = String(p.breakMinutes);
-      if (cy) cy.value = String(p.cycles);
-      setPresetEditingMode(true);
-      nameIn?.focus();
-    });
-    actions.appendChild(edit);
-    const del = presetIconButton(ICON_DELETE, "preset-icon-btn preset-icon-btn--delete", "Delete preset");
-    bindConfirmClick(del, { title: `Click again to delete "${p.name}"` }, async () => {
-      await invoke("delete_preset", { id: p.id });
-      await loadPresets();
-      await refreshQuickStartView();
-    });
-    actions.appendChild(del);
+    fillPresetActions(actions, p);
     li.appendChild(actions);
 
     list.appendChild(li);
   }
+  markEditingRow(document.querySelector<HTMLInputElement>("#preset-id")?.value ?? "");
 }
 
 function bindPresetForm(): void {
@@ -515,7 +608,7 @@ function bindPresetForm(): void {
     form.reset();
     const hid = document.querySelector<HTMLInputElement>("#preset-id");
     if (hid) hid.value = "";
-    setPresetEditingMode(false);
+    setPresetEditingMode(null);
     if (error) error.textContent = "";
   });
 
@@ -538,7 +631,7 @@ function bindPresetForm(): void {
     form.reset();
     const hid = document.querySelector<HTMLInputElement>("#preset-id");
     if (hid) hid.value = "";
-    setPresetEditingMode(false);
+    setPresetEditingMode(null);
     if (error) error.textContent = "";
     await loadPresets();
     await refreshQuickStartView();

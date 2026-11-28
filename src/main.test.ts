@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyTimerSnapshot,
   bootstrap,
+  chipLabel,
+  fitWindowToContent,
   mainActionFor,
+  presetLabel,
   shouldRefreshStatsAfterTick,
   showsStop,
   showView,
@@ -35,6 +38,12 @@ const APP_HTML = (() => {
   const end = html.indexOf("</main>") + "</main>".length;
   return html.slice(start, end);
 })();
+
+/** Presets live at the bottom of Settings: open the view, then the collapsed section. */
+function openPresets(): void {
+  showView("settings");
+  document.querySelector<HTMLDetailsElement>("[data-testid='presets-section']")!.open = true;
+}
 
 beforeEach(() => {
   document.body.innerHTML = APP_HTML;
@@ -91,7 +100,8 @@ describe("overtime UI", () => {
 
     expect(screen.getByTestId("timer-phase").textContent).toBe("Overtime");
     expect(screen.getByTestId("timer-display").textContent).toBe("+02:05");
-    expect(screen.getByTestId("brand-dot").getAttribute("data-phase")).toBe("Overtime");
+    expect(document.getElementById("app")?.getAttribute("data-phase")).toBe("Overtime");
+
     expect(screen.getByTestId("btn-main").textContent?.trim()).toBe("Finish focus");
     expect((screen.getByTestId("btn-stop") as HTMLButtonElement).hidden).toBe(true);
   });
@@ -121,10 +131,31 @@ describe("dashboard layout", () => {
     expect(statsIdx).toBe(timerIdx + 1);
   });
 
-  it("opens on the dashboard with settings hidden and presets collapsed", () => {
+  it("opens on the dashboard with settings hidden, and presets live in settings", () => {
     expect(screen.getByTestId("dashboard-view").hidden).toBe(false);
     expect(screen.getByTestId("settings-view").hidden).toBe(true);
     expect((screen.getByTestId("presets-section") as HTMLDetailsElement).open).toBe(false);
+    expect(screen.getByTestId("settings-view").contains(screen.getByTestId("presets-section"))).toBe(true);
+    expect(screen.getByTestId("dashboard-view").contains(screen.getByTestId("presets-section"))).toBe(false);
+  });
+
+  it("shows the four statistics columns and no year or session count", () => {
+    const labels = Array.from(
+      document.querySelectorAll<HTMLElement>(".stats-card .stats-period-label")
+    ).map((el) => el.textContent);
+    expect(labels).toEqual(["Today", "Week", "Month", "Streak"]);
+    expect(document.querySelector("[data-testid='focus-this-year']")).toBeNull();
+    expect(document.querySelector("[data-testid='sessions-today']")).toBeNull();
+  });
+
+  it("keeps hints only where the label alone is not enough", () => {
+    const hints = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-testid='settings-view'] .toggle-hint")
+    ).map((el) => el.textContent);
+    expect(hints).toEqual([
+      "Keep counting after 0:00 until you press Finish focus.",
+      "Deletes every logged session."
+    ]);
   });
 });
 
@@ -141,9 +172,9 @@ describe("settings window", () => {
       overtime_seconds: 0
     });
 
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus session");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus");
     expect(screen.getByTestId("timer-display").textContent).toBe("02:05");
-    expect(screen.getByTestId("brand-dot").getAttribute("data-phase")).toBe("Focus");
+    expect(document.getElementById("app")?.getAttribute("data-phase")).toBe("Focus");
     expect(screen.getByTestId("btn-main").textContent?.trim()).toBe("Pause");
   });
 
@@ -163,22 +194,9 @@ describe("settings window", () => {
     expect((screen.getByTestId("btn-stop") as HTMLButtonElement).hidden).toBe(false);
   });
 
-  it("updates status pill and progress rail from snapshot", () => {
-    document.body.innerHTML = `
-    <main id="app">
-      <span class="brand-dot" data-testid="brand-dot"></span>
-      <span class="status-pill" data-testid="status-pill"><span class="status-text">Idle</span></span>
-      <section class="card timer-card">
-        <p class="phase" data-testid="timer-phase">Idle</p>
-        <p class="time" data-testid="timer-display">--:--</p>
-        <div class="rail"><div class="rail-fill" style="width:0%"></div></div>
-        <button data-testid="btn-main"><span class="btn-label"></span></button>
-        <button data-testid="btn-stop"></button>
-      </section>
-    </main>`;
-
-    applyTimerSnapshot({
-      phase: "Focus",
+  it("updates progress rail and paused state from snapshot", () => {
+    const snap = {
+      phase: "Focus" as const,
       running: true,
       remaining_seconds: 750,
       focus_minutes: 25,
@@ -186,14 +204,15 @@ describe("settings window", () => {
       cycles_remaining: 0,
       auto_start_next: false,
       overtime_seconds: 0
-    });
-
-    const pill = screen.getByTestId("status-pill");
+    };
+    applyTimerSnapshot(snap);
     const rail = document.querySelector<HTMLElement>(".timer-card .rail-fill");
-    const statusText = pill.querySelector(".status-text");
-    expect(pill.getAttribute("data-phase")).toBe("Focus");
-    expect(statusText?.textContent).toBe("Focus");
     expect(rail?.style.width).toBe("50%");
+    expect(document.getElementById("app")?.getAttribute("data-running")).toBe("true");
+
+    applyTimerSnapshot({ ...snap, running: false });
+    expect(document.getElementById("app")?.getAttribute("data-running")).toBe("false");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus (paused)");
   });
 
   it("invokes pause_timer when Pause is clicked", async () => {
@@ -319,12 +338,10 @@ describe("settings window", () => {
 
     await bootstrap();
 
-    expect(screen.getByTestId("sessions-today").textContent).toBe("2");
     expect(screen.getByTestId("focus-today").textContent).toBe("50m");
-    expect(screen.getByTestId("streak-days").textContent).toBe("3");
+    expect(screen.getByTestId("streak-days").textContent).toBe("3d");
     expect(screen.getByTestId("focus-this-week").textContent).toBe("1h 20m");
     expect(screen.getByTestId("focus-this-month").textContent).toBe("5h 20m");
-    expect(screen.getByTestId("focus-this-year").textContent).toBe("25h");
     expect(invoke).toHaveBeenCalledWith("get_stats");
   });
 
@@ -452,7 +469,6 @@ describe("settings window", () => {
     });
 
     expect(statsCalls).toBeGreaterThan(afterBootstrap);
-    expect(screen.getByTestId("sessions-today").textContent).toBe("2");
     expect(screen.getByTestId("focus-today").textContent).toBe("50m");
   });
 
@@ -492,10 +508,11 @@ describe("settings window", () => {
       return Promise.resolve(undefined);
     });
     await bootstrap();
+    openPresets();
 
     await userEvent.type(screen.getByLabelText("Name"), "Focus");
-    expect((screen.getByLabelText("Focus minutes") as HTMLInputElement).value).toBe("25");
-    expect((screen.getByLabelText("Break minutes") as HTMLInputElement).value).toBe("5");
+    expect((screen.getByLabelText("Focus (min)") as HTMLInputElement).value).toBe("25");
+    expect((screen.getByLabelText("Break (min)") as HTMLInputElement).value).toBe("5");
     await userEvent.click(screen.getByRole("button", { name: "Save preset" }));
 
     expect(invoke).toHaveBeenCalledWith("save_preset", {
@@ -597,22 +614,34 @@ describe("friction removal", () => {
   const mainLabel = (): string | undefined => screen.getByTestId("btn-main").textContent?.trim();
   const stopHidden = (): boolean => (screen.getByTestId("btn-stop") as HTMLButtonElement).hidden;
 
-  it("idle: one Start for the last preset, chips for the others, no Stop", async () => {
+  it("idle: one Start for the last preset and the same preset marked in the row", async () => {
     mockBackend();
     await bootstrap();
 
     expect(mainLabel()).toBe("Start Pomodoro");
     expect(screen.getByTestId("timer-display").textContent).toBe("25:00");
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Ready · Pomodoro");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("");
     expect(stopHidden()).toBe(true);
 
     const chips = screen.getByTestId("preset-chips");
     expect(chips.hidden).toBe(false);
-    const labels = Array.from(chips.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["Deep work50/10", "+ New preset"]);
+    const buttons = Array.from(chips.querySelectorAll("button"));
+    expect(buttons.map((b) => b.textContent)).toEqual(["Pomodoro25/5", "Deep work50/10"]);
+    expect(buttons[0].getAttribute("aria-current")).toBe("true");
+    expect(buttons[0].className).toContain("is-active");
+    expect(buttons[1].getAttribute("aria-current")).toBeNull();
+    expect(buttons[1].className).not.toContain("is-active");
 
     await userEvent.click(screen.getByTestId("btn-main"));
     expect(invoke).toHaveBeenCalledWith("quick_start");
+  });
+
+  it("a preset named like a duration shows its real lengths once", () => {
+    const named = { id: "p3", name: "25/5", focusMinutes: 25, breakMinutes: 3, cycles: 3 };
+    expect(chipLabel(named)).toEqual({ label: "25/3", detail: "" });
+    expect(chipLabel(pomodoro)).toEqual({ label: "Pomodoro", detail: "25/5" });
+    expect(presetLabel(named)).toBe("25/3");
+    expect(mainActionFor(idleSnap, named)?.label).toBe("Start 25/3");
   });
 
   it("starts another preset from its chip in one click", async () => {
@@ -620,14 +649,6 @@ describe("friction removal", () => {
     await bootstrap();
     await userEvent.click(screen.getByRole("button", { name: /Deep work/ }));
     expect(invoke).toHaveBeenCalledWith("start_preset", { id: "p2" });
-  });
-
-  it("+ New preset opens the manage section", async () => {
-    mockBackend();
-    await bootstrap();
-    await userEvent.click(screen.getByRole("button", { name: "+ New preset" }));
-    expect((screen.getByTestId("presets-section") as HTMLDetailsElement).open).toBe(true);
-    expect(document.activeElement?.id).toBe("preset-name");
   });
 
   it("main button is the only action that changes per state", () => {
@@ -706,20 +727,108 @@ describe("friction removal", () => {
     }
   });
 
-  it("requires a second click to delete a preset", async () => {
+  it("deletes a preset only after the inline confirmation, never through the form", async () => {
     mockBackend();
+    const base = invoke.getMockImplementation()!;
+    let presets = [pomodoro, deep];
+    invoke.mockImplementation((cmd: string, args?: unknown) => {
+      if (cmd === "list_presets") return Promise.resolve(presets);
+      if (cmd === "delete_preset") {
+        const id = (args as { id: string }).id;
+        presets = presets.filter((p) => p.id !== id);
+        return Promise.resolve(null);
+      }
+      return base(cmd, args);
+    });
     await bootstrap();
-    const del = screen.getAllByRole("button", { name: "Delete preset" })[0];
+    openPresets();
+
+    const form = document.querySelector<HTMLFormElement>("#preset-form")!;
+    expect(form.noValidate).toBe(true);
+    let submitted = 0;
+    form.addEventListener("submit", () => {
+      submitted++; // only the Save button may submit; a preset row never does
+    });
+
+    const del = screen.getAllByRole("button", { name: "Delete preset" })[0] as HTMLButtonElement;
+    expect(del.type).toBe("button");
+    const edit = screen.getAllByRole("button", { name: "Edit preset" })[0] as HTMLButtonElement;
+    expect(edit.type).toBe("button");
 
     await userEvent.click(del);
-    expect(invoke).not.toHaveBeenCalledWith("delete_preset", { id: "p1" });
-    await userEvent.click(del);
+    expect(invoke).not.toHaveBeenCalledWith("delete_preset", expect.anything());
+    expect(screen.getByTestId("preset-list").textContent).toContain('Delete "Pomodoro"?');
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(invoke).toHaveBeenCalledWith("delete_preset", { id: "p1" });
+    expect(document.querySelectorAll("#preset-list li")).toHaveLength(1);
+    expect(document.querySelector("#preset-list")?.textContent).not.toContain("Pomodoro");
+    const chips = Array.from(document.querySelectorAll("[data-testid='preset-chips'] .chip"));
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(["Deep work50/10"]);
+    expect(submitted).toBe(0);
+    expect(invoke).not.toHaveBeenCalledWith("save_preset", expect.anything());
+    // The browser bubble only shows when a form submits; nothing here may submit.
+    expect(document.querySelector("#preset-error")?.textContent).toBe("");
+  });
+
+  it("cancels a preset deletion and keeps the icons", async () => {
+    mockBackend();
+    await bootstrap();
+    openPresets();
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Delete preset" })[0]);
+    const row = document.querySelector("#preset-list li")!;
+    expect(row.classList.contains("is-confirming")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(row.classList.contains("is-confirming")).toBe(false);
+
+    expect(invoke).not.toHaveBeenCalledWith("delete_preset", expect.anything());
+    expect(screen.getAllByRole("button", { name: "Delete preset" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("suppresses the WebView context menu and browser shortcuts, keeping copy", async () => {
+    mockBackend();
+    await bootstrap();
+
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+
+    const fire = (key: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+      document.body.dispatchEvent(event);
+      return event;
+    };
+    expect(fire("F12").defaultPrevented).toBe(true);
+    expect(fire("F5").defaultPrevented).toBe(true);
+    expect(fire("I", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+    expect(fire("r", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(fire("c", { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(fire("v", { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it("names the preset being edited and marks its row", async () => {
+    mockBackend();
+    await bootstrap();
+    openPresets();
+
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("New preset");
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit preset" })[0]);
+
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("Edit Pomodoro");
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    const editing = document.querySelector<HTMLLIElement>("#preset-list li.is-editing");
+    expect(editing?.dataset.id).toBe("p1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("New preset");
+    expect(document.querySelector("#preset-list li.is-editing")).toBeNull();
   });
 
   it("shows the current cycle for multi-cycle presets", () => {
     applyTimerSnapshot({ ...focusSnap, total_cycles: 4, cycles_remaining: 2 });
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus session · 2 of 4");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus · 2 of 4");
   });
 });
 
@@ -820,5 +929,36 @@ describe("settings view", () => {
     await bootstrap();
     expect(screen.getByTestId("app-version").textContent).toBe("focusdot v0.1.5");
     expect(screen.getByTestId("settings-view").contains(document.querySelector("#reset-history"))).toBe(true);
+  });
+});
+
+describe("window height", () => {
+  it("asks the backend to fit the window whenever the content height changes", () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          notify = cb;
+        }
+        observe(): void {}
+      }
+    );
+    invoke.mockResolvedValue(undefined);
+    const app = document.getElementById("app")!;
+    let height = 317.4;
+    app.getBoundingClientRect = () => ({ height }) as DOMRect;
+
+    fitWindowToContent();
+    notify();
+    notify();
+    height = 441;
+    notify();
+
+    expect(invoke.mock.calls).toEqual([
+      ["fit_window", { height: 318 }],
+      ["fit_window", { height: 441 }]
+    ]);
+    vi.unstubAllGlobals();
   });
 });

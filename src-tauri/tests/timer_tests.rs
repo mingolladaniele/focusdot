@@ -6,7 +6,9 @@ use focusdot::timer::{
 fn starts_focus_session_from_minutes() {
     let timer = Timer::new();
 
-    let timer = timer.start_focus(25, 5, 1, false, false).expect("timer starts");
+    let timer = timer
+        .start_focus(25, 5, 1, false, false)
+        .expect("timer starts");
 
     assert_eq!(timer.phase(), Phase::Focus);
     assert_eq!(timer.remaining_seconds(), 25 * 60);
@@ -72,7 +74,9 @@ fn stop_returns_to_idle() {
 
 #[test]
 fn snapshot_reports_phase_running_and_remaining() {
-    let timer = Timer::new().start_focus(25, 5, 1, false, false).expect("start");
+    let timer = Timer::new()
+        .start_focus(25, 5, 1, false, false)
+        .expect("start");
     let timer = timer.tick(45).timer;
 
     let snap: TimerSnapshot = timer.snapshot();
@@ -89,7 +93,9 @@ fn snapshot_reports_phase_running_and_remaining() {
 #[test]
 fn break_completion_starts_next_focus_when_auto_cycle_enabled() {
     // 2 cycles, auto-start next: focus(1) -> break(1) -> focus(1) -> break(1) -> idle.
-    let timer = Timer::new().start_focus(1, 1, 2, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 2, true, false)
+        .expect("starts");
 
     let after_focus = timer.tick(60); // focus completes -> break begins
     assert_eq!(after_focus.timer.phase(), Phase::Break);
@@ -102,7 +108,9 @@ fn break_completion_starts_next_focus_when_auto_cycle_enabled() {
 
 #[test]
 fn break_completion_single_cycle_auto_start_starts_next_focus() {
-    let timer = Timer::new().start_focus(1, 1, 1, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 1, true, false)
+        .expect("starts");
     let after_focus = timer.tick(60);
     assert_eq!(after_focus.timer.phase(), Phase::Break);
 
@@ -114,7 +122,9 @@ fn break_completion_single_cycle_auto_start_starts_next_focus() {
 
 #[test]
 fn break_completion_multi_cycle_auto_start_stops_after_final_break() {
-    let timer = Timer::new().start_focus(1, 1, 2, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 2, true, false)
+        .expect("starts");
     let t = timer.tick(60).timer; // -> break
     let t = t.tick(60).timer; // -> focus (auto)
     let t = t.tick(60).timer; // -> break
@@ -136,7 +146,9 @@ fn single_cycle_auto_start_repeats_more_than_once() {
 
 #[test]
 fn with_auto_start_next_changes_break_completion_without_idle_reset() {
-    let timer = Timer::new().start_focus(1, 1, 1, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 1, true, false)
+        .expect("starts");
     let on_break = timer.tick(60).timer;
     assert_eq!(on_break.phase(), Phase::Break);
 
@@ -148,7 +160,9 @@ fn with_auto_start_next_changes_break_completion_without_idle_reset() {
 
 #[test]
 fn with_auto_start_next_turning_on_enables_auto_after_break() {
-    let timer = Timer::new().start_focus(1, 1, 1, false, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 1, false, false)
+        .expect("starts");
     let on_break = timer.tick(60).timer;
     assert_eq!(on_break.phase(), Phase::Break);
 
@@ -208,7 +222,9 @@ fn skip_break_on_idle_errors_wrong_phase() {
 
 #[test]
 fn skip_break_mid_multi_cycle_with_auto_start_goes_to_focus() {
-    let timer = Timer::new().start_focus(1, 1, 2, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 2, true, false)
+        .expect("starts");
     let timer = timer.tick(60).timer; // focus completes -> break
     assert_eq!(timer.phase(), Phase::Break);
 
@@ -222,7 +238,9 @@ fn skip_break_mid_multi_cycle_with_auto_start_goes_to_focus() {
 
 #[test]
 fn skip_break_mid_multi_cycle_without_auto_start_still_goes_to_focus() {
-    let timer = Timer::new().start_focus(1, 1, 2, false, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 2, false, false)
+        .expect("starts");
     let timer = timer.tick(60).timer;
     assert_eq!(timer.phase(), Phase::Break);
 
@@ -253,7 +271,9 @@ fn skip_break_on_final_break_goes_idle() {
 
 #[test]
 fn skip_break_while_break_paused_starts_focus_running() {
-    let timer = Timer::new().start_focus(1, 1, 2, false, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 2, false, false)
+        .expect("starts");
     let timer = timer.tick(60).timer; // break, running
     let timer = timer.pause().expect("pause break");
     assert_eq!(timer.phase(), Phase::Break);
@@ -267,22 +287,10 @@ fn skip_break_while_break_paused_starts_focus_running() {
 
 #[test]
 fn total_focus_duration_includes_overtime_minutes_rounded_up() {
-    assert_eq!(
-        focusdot::timer::total_focus_duration_minutes(25, 0),
-        25
-    );
-    assert_eq!(
-        focusdot::timer::total_focus_duration_minutes(25, 1),
-        26
-    );
-    assert_eq!(
-        focusdot::timer::total_focus_duration_minutes(25, 60),
-        26
-    );
-    assert_eq!(
-        focusdot::timer::total_focus_duration_minutes(25, 61),
-        27
-    );
+    assert_eq!(focusdot::timer::total_focus_duration_minutes(25, 0), 25);
+    assert_eq!(focusdot::timer::total_focus_duration_minutes(25, 1), 26);
+    assert_eq!(focusdot::timer::total_focus_duration_minutes(25, 60), 26);
+    assert_eq!(focusdot::timer::total_focus_duration_minutes(25, 61), 27);
 }
 
 #[test]
@@ -293,8 +301,18 @@ fn focus_completion_with_overtime_enters_overtime_phase() {
 
     let result = timer.tick(60);
 
-    assert!(result.event.as_ref().map(|e| e.entered_overtime).unwrap_or(false));
-    assert_eq!(result.event.as_ref().and_then(|e| e.completed_focus_minutes), None);
+    assert!(result
+        .event
+        .as_ref()
+        .map(|e| e.entered_overtime)
+        .unwrap_or(false));
+    assert_eq!(
+        result
+            .event
+            .as_ref()
+            .and_then(|e| e.completed_focus_minutes),
+        None
+    );
     assert_eq!(result.timer.phase(), Phase::Overtime);
     assert_eq!(result.timer.snapshot().overtime_seconds, 0);
     assert!(result.timer.is_running());
@@ -383,14 +401,19 @@ fn wall_clock_counts_whole_seconds_and_carries_remainder() {
     assert_eq!(clock.advance(t0 + Duration::from_millis(600)), 0);
     assert_eq!(clock.advance(t0 + Duration::from_millis(1_300)), 1);
     // 2h suspend counts in full.
-    assert_eq!(clock.advance(t0 + Duration::from_millis(1_300 + 7_200_000)), 7_200);
+    assert_eq!(
+        clock.advance(t0 + Duration::from_millis(1_300 + 7_200_000)),
+        7_200
+    );
     // Clock moved backwards: nothing elapses.
     assert_eq!(clock.advance(t0), 0);
 }
 
 #[test]
 fn skip_break_repeats_single_cycle_preset_with_auto_start() {
-    let timer = Timer::new().start_focus(1, 1, 1, true, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 1, true, false)
+        .expect("starts");
     let timer = timer.tick(60).timer; // focus -> break
     assert!(timer.snapshot().break_continues_to_focus());
 
@@ -402,7 +425,9 @@ fn skip_break_repeats_single_cycle_preset_with_auto_start() {
 
 #[test]
 fn skip_break_single_cycle_without_auto_start_goes_idle() {
-    let timer = Timer::new().start_focus(1, 1, 1, false, false).expect("starts");
+    let timer = Timer::new()
+        .start_focus(1, 1, 1, false, false)
+        .expect("starts");
     let timer = timer.tick(60).timer;
     assert!(!timer.snapshot().break_continues_to_focus());
 
