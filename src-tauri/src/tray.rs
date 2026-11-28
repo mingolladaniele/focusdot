@@ -7,6 +7,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use uuid::Uuid;
 
+use crate::presets::Preset;
 use crate::state::AppState;
 use crate::timer::{Phase, TimerSnapshot};
 use crate::window_layout::show_main_window_bottom_right;
@@ -195,6 +196,24 @@ pub fn session_menu_items(snapshot: &TimerSnapshot) -> Vec<(&'static str, &'stat
     }
 }
 
+/// Root menu label for the preset the tray starts with: one duration format everywhere.
+pub fn quick_start_label(name: &str, focus_minutes: u32, break_minutes: u32) -> String {
+    format!("Start {name} · {focus_minutes}/{break_minutes}")
+}
+
+/// Label of a preset inside the "Other presets" submenu.
+pub fn preset_menu_label(name: &str, focus_minutes: u32, break_minutes: u32) -> String {
+    format!("{name} · {focus_minutes}/{break_minutes}")
+}
+
+/// Presets listed under "Other presets": the quick start preset would be there twice.
+pub fn other_presets<'a>(presets: &'a [Preset], quick_id: Option<Uuid>) -> Vec<&'a Preset> {
+    presets
+        .iter()
+        .filter(|p| Some(p.id) != quick_id)
+        .collect()
+}
+
 /// Build root tray menu (presets submenu + controls).
 pub fn build_root_menu<R: Runtime>(
     handle: &AppHandle<R>,
@@ -211,32 +230,27 @@ pub fn build_root_menu<R: Runtime>(
 
     if phase == Phase::Idle {
         if let Some(p) = &quick {
-            let text = format!(
-                "Start {} ({}m focus / {}m break)",
-                p.name, p.focus_minutes, p.break_minutes
-            );
+            let text = quick_start_label(&p.name, p.focus_minutes, p.break_minutes);
             let start = MenuItem::with_id(handle, "quick_start", text, true, None::<&str>)?;
             items.push(Box::new(start));
         }
-        let preset_items: Vec<MenuItem<R>> = presets_snapshot
-            .iter()
-            .map(|p| {
-                let id = format!("preset:{}", p.id);
-                let text = format!("{} · {}m / {}m", p.name, p.focus_minutes, p.break_minutes);
-                MenuItem::with_id(handle, id, text, true, None::<&str>)
-            })
-            .collect::<tauri::Result<_>>()?;
-        let preset_refs: Vec<&dyn IsMenuItem<R>> = preset_items
-            .iter()
-            .map(|i| i as &dyn IsMenuItem<R>)
-            .collect();
-        let presets = Submenu::with_items(
-            handle,
-            "Start preset",
-            !presets_snapshot.is_empty(),
-            &preset_refs,
-        )?;
-        items.push(Box::new(presets));
+        let others = other_presets(&presets_snapshot, quick.as_ref().map(|p| p.id));
+        if !others.is_empty() {
+            let preset_items: Vec<MenuItem<R>> = others
+                .iter()
+                .map(|p| {
+                    let id = format!("preset:{}", p.id);
+                    let text = preset_menu_label(&p.name, p.focus_minutes, p.break_minutes);
+                    MenuItem::with_id(handle, id, text, true, None::<&str>)
+                })
+                .collect::<tauri::Result<_>>()?;
+            let preset_refs: Vec<&dyn IsMenuItem<R>> = preset_items
+                .iter()
+                .map(|i| i as &dyn IsMenuItem<R>)
+                .collect();
+            let presets = Submenu::with_items(handle, "Other presets", true, &preset_refs)?;
+            items.push(Box::new(presets));
+        }
     }
 
     for (id, label) in session_menu_items(&snapshot) {
@@ -259,7 +273,7 @@ pub fn build_root_menu<R: Runtime>(
     let sep = PredefinedMenuItem::separator(handle)?;
     items.push(Box::new(sep));
 
-    let quit = MenuItem::with_id(handle, "exit", "Quit focusdot", true, None::<&str>)?;
+    let quit = MenuItem::with_id(handle, "exit", "Quit", true, None::<&str>)?;
     items.push(Box::new(quit));
 
     let refs: Vec<&dyn IsMenuItem<R>> = items.iter().map(|b| b.as_ref()).collect();
@@ -469,10 +483,12 @@ pub fn set_tray_tooltip<R: Runtime>(app: &AppHandle<R>, text: &str) -> tauri::Re
 #[cfg(test)]
 mod tests {
     use super::{
-        render_icon, session_menu_items, tray_look, tray_tooltip, TrayLook, BREAK_BLUE,
-        FOCUS_GREEN, NEAR_BLACK, WHITE,
+        other_presets, preset_menu_label, quick_start_label, render_icon, session_menu_items,
+        tray_look, tray_tooltip, TrayLook, BREAK_BLUE, FOCUS_GREEN, NEAR_BLACK, WHITE,
     };
+    use crate::presets::Preset;
     use crate::timer::Timer;
+    use uuid::Uuid;
 
     fn pixel(img: &tauri::image::Image<'_>, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * img.width() + x) * 4) as usize;
@@ -653,5 +669,39 @@ mod tests {
             .tick(125)
             .timer;
         assert_eq!(tray_tooltip(&t.snapshot()), "focusdot · Overtime · +2 min");
+    }
+
+    fn preset(name: &str, focus_minutes: u32, break_minutes: u32) -> Preset {
+        Preset {
+            id: Uuid::new_v4(),
+            name: name.to_string(),
+            focus_minutes,
+            break_minutes,
+            cycles: 1,
+        }
+    }
+
+    #[test]
+    fn quick_start_row_shows_name_and_durations() {
+        assert_eq!(quick_start_label("Pomodoro", 25, 5), "Start Pomodoro · 25/5");
+    }
+
+    #[test]
+    fn preset_rows_use_the_same_duration_format() {
+        assert_eq!(preset_menu_label("Deep work", 50, 10), "Deep work · 50/10");
+    }
+
+    #[test]
+    fn other_presets_leave_the_quick_start_one_out() {
+        let pomodoro = preset("Pomodoro", 25, 5);
+        let deep = preset("Deep work", 50, 10);
+        let presets = vec![pomodoro.clone(), deep.clone()];
+
+        let others = other_presets(&presets, Some(pomodoro.id));
+        assert_eq!(others.len(), 1);
+        assert_eq!(others[0].name, "Deep work");
+
+        assert!(other_presets(&[pomodoro.clone()], Some(pomodoro.id)).is_empty());
+        assert_eq!(other_presets(&presets, None).len(), 2);
     }
 }
