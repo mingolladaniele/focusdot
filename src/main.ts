@@ -132,7 +132,7 @@ export function mainActionFor(snapshot: TimerSnapshot, quick: PresetRow | null):
     case "Idle":
       if (!quick) return null;
       return {
-        label: `Start ${quick.name}`,
+        label: `Start ${presetLabel(quick)}`,
         title: `${quick.focusMinutes}m focus / ${quick.breakMinutes}m break`,
         icon: ICON_PLAY,
         command: "quick_start"
@@ -405,7 +405,12 @@ async function loadQuickStart(): Promise<void> {
 /** A preset named like "25/5" already reads as a duration; showing both would print two numbers. */
 const DURATION_LIKE_NAME = /^\s*\d+\s*(?:[/:x×]\s*\d+)?\s*$/i;
 
-/** Label of a chip: the name, plus the real lengths unless the name already is one. */
+/** Name used in the UI: the preset's own name, or the real lengths when the name is one. */
+export function presetLabel(p: PresetRow): string {
+  return DURATION_LIKE_NAME.test(p.name) ? `${p.focusMinutes}/${p.breakMinutes}` : p.name;
+}
+
+/** Chip text: the label, plus the lengths when the name does not already carry them. */
 export function chipLabel(p: PresetRow): { label: string; detail: string } {
   const durations = `${p.focusMinutes}/${p.breakMinutes}`;
   return DURATION_LIKE_NAME.test(p.name)

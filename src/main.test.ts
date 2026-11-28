@@ -9,6 +9,7 @@ import {
   chipLabel,
   fitWindowToContent,
   mainActionFor,
+  presetLabel,
   shouldRefreshStatsAfterTick,
   showsStop,
   showView,
@@ -639,6 +640,8 @@ describe("friction removal", () => {
     const named = { id: "p3", name: "25/5", focusMinutes: 25, breakMinutes: 3, cycles: 3 };
     expect(chipLabel(named)).toEqual({ label: "25/3", detail: "" });
     expect(chipLabel(pomodoro)).toEqual({ label: "Pomodoro", detail: "25/5" });
+    expect(presetLabel(named)).toBe("25/3");
+    expect(mainActionFor(idleSnap, named)?.label).toBe("Start 25/3");
   });
 
   it("starts another preset from its chip in one click", async () => {
