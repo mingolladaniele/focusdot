@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyTimerSnapshot,
   bootstrap,
+  chipLabel,
   fitWindowToContent,
   mainActionFor,
   shouldRefreshStatsAfterTick,
@@ -612,7 +613,7 @@ describe("friction removal", () => {
   const mainLabel = (): string | undefined => screen.getByTestId("btn-main").textContent?.trim();
   const stopHidden = (): boolean => (screen.getByTestId("btn-stop") as HTMLButtonElement).hidden;
 
-  it("idle: one Start for the last preset, chips for the others, no Stop", async () => {
+  it("idle: one Start for the last preset and the same preset marked in the row", async () => {
     mockBackend();
     await bootstrap();
 
@@ -623,11 +624,21 @@ describe("friction removal", () => {
 
     const chips = screen.getByTestId("preset-chips");
     expect(chips.hidden).toBe(false);
-    const labels = Array.from(chips.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["Deep work50/10"]);
+    const buttons = Array.from(chips.querySelectorAll("button"));
+    expect(buttons.map((b) => b.textContent)).toEqual(["Pomodoro25/5", "Deep work50/10"]);
+    expect(buttons[0].getAttribute("aria-current")).toBe("true");
+    expect(buttons[0].className).toContain("is-active");
+    expect(buttons[1].getAttribute("aria-current")).toBeNull();
+    expect(buttons[1].className).not.toContain("is-active");
 
     await userEvent.click(screen.getByTestId("btn-main"));
     expect(invoke).toHaveBeenCalledWith("quick_start");
+  });
+
+  it("a preset named like a duration shows its real lengths once", () => {
+    const named = { id: "p3", name: "25/5", focusMinutes: 25, breakMinutes: 3, cycles: 3 };
+    expect(chipLabel(named)).toEqual({ label: "25/3", detail: "" });
+    expect(chipLabel(pomodoro)).toEqual({ label: "Pomodoro", detail: "25/5" });
   });
 
   it("starts another preset from its chip in one click", async () => {

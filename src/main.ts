@@ -402,21 +402,36 @@ async function loadQuickStart(): Promise<void> {
   }
 }
 
-/** Idle chips start any preset other than the one behind the main button, in one click. */
+/** A preset named like "25/5" already reads as a duration; showing both would print two numbers. */
+const DURATION_LIKE_NAME = /^\s*\d+\s*(?:[/:x×]\s*\d+)?\s*$/i;
+
+/** Label of a chip: the name, plus the real lengths unless the name already is one. */
+export function chipLabel(p: PresetRow): { label: string; detail: string } {
+  const durations = `${p.focusMinutes}/${p.breakMinutes}`;
+  return DURATION_LIKE_NAME.test(p.name)
+    ? { label: durations, detail: "" }
+    : { label: p.name, detail: durations };
+}
+
+/** Idle chips show every preset with its real lengths; the one behind the main button is current. */
 function renderPresetChips(): void {
   const chips = document.querySelector<HTMLElement>("[data-testid='preset-chips']");
   if (!chips) return;
   chips.innerHTML = "";
   for (const p of presetRows) {
-    if (p.id === quickStartPreset?.id) continue;
+    const current = p.id === quickStartPreset?.id;
+    const { label, detail } = chipLabel(p);
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "chip";
+    chip.className = current ? "chip is-active" : "chip";
     chip.title = `Start ${p.name}: ${p.focusMinutes}m focus / ${p.breakMinutes}m break`;
-    chip.textContent = p.name;
-    const detail = document.createElement("small");
-    detail.textContent = `${p.focusMinutes}/${p.breakMinutes}`;
-    chip.appendChild(detail);
+    chip.textContent = label;
+    if (current) chip.setAttribute("aria-current", "true");
+    if (detail) {
+      const small = document.createElement("small");
+      small.textContent = detail;
+      chip.appendChild(small);
+    }
     chip.addEventListener("click", async () => {
       await invoke("start_preset", { id: p.id });
     });
