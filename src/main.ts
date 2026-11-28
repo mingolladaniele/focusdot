@@ -241,6 +241,9 @@ export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
   if (dot) {
     dot.setAttribute("data-phase", snapshot.phase);
   }
+  // The phase color (green, blue in break) follows from this attribute in styles.css.
+  document.getElementById("app")?.setAttribute("data-phase", snapshot.phase);
+
   const settingsTimer = document.querySelector<HTMLElement>("[data-testid='settings-timer']");
   if (settingsTimer) {
     settingsTimer.hidden = idle;

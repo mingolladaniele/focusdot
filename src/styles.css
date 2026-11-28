@@ -2,10 +2,12 @@
 :root {
   color-scheme: dark;
 
-  --accent-h: 28;
-  --accent: oklch(0.74 0.14 var(--accent-h));
-  --accent-dim: oklch(0.62 0.10 var(--accent-h));
-  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
+  /* One color system: the phase color, same as the tray icon (src-tauri/src/tray.rs).
+     Green for idle and focus, blue for break; main[data-phase] switches --accent. */
+  --focus: #2bb673;
+  --break: #4a90e2;
+  --accent: var(--focus);
+  --on-accent: oklch(0.16 0.02 160);
 
   --bg:        oklch(0.18 0.005 250);
   --surface:   oklch(0.21 0.006 250);
@@ -19,22 +21,19 @@
   --muted:     oklch(0.66 0.006 250);
   --dim:       oklch(0.50 0.006 250);
 
-  /* Match tray icon fills (src-tauri/src/tray.rs icon_for_phase) */
-  --tray-idle:  #ffffff;
-  --tray-focus: #2bb673;
-  --tray-break: #4a90e2;
-
-  --focus:     oklch(0.74 0.14 var(--accent-h));
-  --break:     oklch(0.78 0.10 200);
-  --idle:      var(--dim);
   --danger:    oklch(0.70 0.13 22);
 
-  --radius-lg: 14px;
-  --radius-md: 10px;
-  --radius-sm: 7px;
+  /* 4/8 px grid */
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 4px;
 
-  font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-feature-settings: "ss01", "cv11";
+  /* Type scale: 12 caption, 14 body, 18-20 subtitle, display for the timer. */
+  --font-text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+
+  font-family: var(--font-text);
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -53,11 +52,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 input  { font: inherit; color: inherit; }
 
 /* ============ LAYOUT ============ */
+main[data-phase="Break"] {
+  --accent: var(--break);
+  --on-accent: oklch(0.16 0.03 250);
+}
+
 main {
-  padding: 18px 18px 22px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   max-width: 560px;
   margin: 0 auto;
 }
@@ -68,12 +72,12 @@ main {
   align-items: center;
   justify-content: space-between;
 }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 
 .icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,16 +92,17 @@ main {
 .icon-btn[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
 
 /* Dashboard and Settings swap in place; only one is shown. */
-.view { display: flex; flex-direction: column; gap: 18px; }
-.settings-head { display: flex; align-items: center; gap: 8px; }
-.settings-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.view { display: flex; flex-direction: column; gap: 12px; }
+.settings-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.settings-head h2 { margin: 0; font-size: 14px; font-weight: 600; flex: 1; }
 .settings-timer {
-  font-family: "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, monospace;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-weight: 600;
+  font-size: 14px;
   color: var(--muted);
 }
-.app-version { margin: 0; font-size: 11.5px; color: var(--dim); text-align: center; }
+.app-version { margin: 0; font-size: 12px; color: var(--dim); text-align: center; }
 .brand h1 {
   margin: 0;
   font-size: 14px;
@@ -108,21 +113,15 @@ main {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: var(--tray-idle);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 40%, transparent);
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text);
   transition: background .25s, box-shadow .25s;
 }
-.brand-dot[data-phase="Focus"] {
-  background: var(--tray-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tray-focus) 28%, transparent);
-}
-.brand-dot[data-phase="Overtime"] {
-  background: var(--tray-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tray-focus) 28%, transparent);
-}
+.brand-dot[data-phase="Focus"],
+.brand-dot[data-phase="Overtime"],
 .brand-dot[data-phase="Break"] {
-  background: var(--tray-break);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tray-break) 28%, transparent);
+  background: var(--accent);
+  box-shadow: none;
 }
 
 .status-pill {
@@ -142,46 +141,46 @@ main {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--tray-idle);
+  background: var(--text);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 35%, transparent);
   transition: background .2s, box-shadow .2s;
 }
 .status-pill[data-phase="Idle"] {
-  color: color-mix(in oklab, var(--tray-idle) 72%, var(--muted));
-  border-color: color-mix(in oklab, var(--tray-idle) 22%, var(--line-soft));
+  color: color-mix(in oklab, var(--text) 72%, var(--muted));
+  border-color: color-mix(in oklab, var(--text) 22%, var(--line-soft));
 }
 .status-pill[data-phase="Idle"] .status-pulse {
-  background: var(--tray-idle);
+  background: var(--text);
 }
 .status-pill[data-phase="Focus"] {
-  color: color-mix(in oklab, var(--tray-focus) 85%, var(--text));
-  background: color-mix(in srgb, var(--tray-focus) 16%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--tray-focus) 38%, var(--line-soft));
+  color: color-mix(in oklab, var(--focus) 85%, var(--text));
+  background: color-mix(in srgb, var(--focus) 16%, oklch(0.20 0.005 250));
+  border-color: color-mix(in srgb, var(--focus) 38%, var(--line-soft));
 }
 .status-pill[data-phase="Focus"] .status-pulse {
-  background: var(--tray-focus);
+  background: var(--focus);
 }
 .status-pill[data-phase="Focus"][data-running="true"] .status-pulse {
   animation: pulse 1.6s ease-in-out infinite;
 }
 .status-pill[data-phase="Overtime"] {
-  color: color-mix(in oklab, var(--tray-focus) 85%, var(--text));
-  background: color-mix(in srgb, var(--tray-focus) 16%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--tray-focus) 38%, var(--line-soft));
+  color: color-mix(in oklab, var(--focus) 85%, var(--text));
+  background: color-mix(in srgb, var(--focus) 16%, oklch(0.20 0.005 250));
+  border-color: color-mix(in srgb, var(--focus) 38%, var(--line-soft));
 }
 .status-pill[data-phase="Overtime"] .status-pulse {
-  background: var(--tray-focus);
+  background: var(--focus);
 }
 .status-pill[data-phase="Overtime"][data-running="true"] .status-pulse {
   animation: pulse 1.6s ease-in-out infinite;
 }
 .status-pill[data-phase="Break"] {
-  color: color-mix(in oklab, var(--tray-break) 82%, var(--text));
-  background: color-mix(in srgb, var(--tray-break) 14%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--tray-break) 35%, var(--line-soft));
+  color: color-mix(in oklab, var(--break) 82%, var(--text));
+  background: color-mix(in srgb, var(--break) 14%, oklch(0.20 0.005 250));
+  border-color: color-mix(in srgb, var(--break) 35%, var(--line-soft));
 }
 .status-pill[data-phase="Break"] .status-pulse {
-  background: var(--tray-break);
+  background: var(--break);
 }
 .status-pill[data-phase="Break"][data-running="true"] .status-pulse {
   animation: pulse 1.6s ease-in-out infinite;
@@ -196,7 +195,7 @@ main {
   background: var(--surface);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);
-  padding: 16px 16px 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -206,14 +205,13 @@ main {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .section-head h2 {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 
@@ -229,7 +227,7 @@ main {
 .collapsible-trigger {
   list-style: none;
   cursor: pointer;
-  padding: 16px;
+  padding: 12px 16px;
   user-select: none;
   transition: background .12s;
 }
@@ -244,7 +242,7 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--dim);
+  color: var(--muted);
   transition: transform .2s ease, color .15s;
 }
 .collapsible[open] .collapsible-chevron {
@@ -252,29 +250,28 @@ main {
   color: var(--muted);
 }
 .collapsible-body {
-  padding: 0 16px 18px;
+  padding: 0 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-details:not([open]) .collapsible-trigger { padding-bottom: 16px; }
-details[open] .collapsible-trigger { padding-bottom: 12px; }
+details:not([open]) .collapsible-trigger { padding-bottom: 12px; }
+details[open] .collapsible-trigger { padding-bottom: 8px; }
 
 /* ============ TIMER ============ */
 .timer-card .phase {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .timer-card .time {
-  margin: 4px 0 6px;
-  font-family: "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, monospace;
-  font-feature-settings: "tnum";
+  margin: 0;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-size: 64px;
-  line-height: 0.95;
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
@@ -284,7 +281,6 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   border-radius: 999px;
   background: oklch(0.25 0.005 250);
   overflow: hidden;
-  margin-bottom: 4px;
 }
 .rail-fill {
   position: absolute;
@@ -297,28 +293,37 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 .controls {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 4px;
 }
 .btn-main {
   flex: 1;
   justify-content: center;
-  padding: 11px 16px;
+  height: 36px;
+  padding: 0 16px;
   font-size: 14px;
 }
 .btn-main .btn-icon svg { width: 100%; height: 100%; display: block; }
-.btn-stop { padding: 6px 2px; }
+.btn-stop {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+.btn-stop:hover { background: var(--surface-3); }
 
 /* Idle: other presets start in one click. */
 .preset-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 8px;
 }
 .preset-chips:empty { display: none; }
 .chip {
-  padding: 5px 10px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: transparent;
@@ -327,7 +332,7 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   transition: background .12s, color .12s, border-color .12s;
 }
 .chip:hover { background: var(--surface-3); color: var(--text); }
-.chip small { color: var(--dim); margin-left: 4px; font-size: 11px; }
+.chip small { color: var(--dim); margin-left: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .chip--add { border-style: dashed; }
 
 /* ============ BUTTONS ============ */
@@ -339,15 +344,16 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   color: var(--danger) !important;
   background: color-mix(in oklab, var(--danger) 15%, transparent) !important;
 }
-.btn-link-danger.is-armed { padding: 2px 6px; border-radius: 6px; }
+.btn-link-danger.is-armed { border-radius: var(--radius-sm); }
 
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 13px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   border: 1px solid var(--line);
   background: transparent;
@@ -369,14 +375,14 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 
 .btn-primary {
   background: var(--accent);
-  color: oklch(0.15 0.02 var(--accent-h));
-  border-color: color-mix(in oklab, var(--accent) 60%, black);
+  color: var(--on-accent);
+  border-color: transparent;
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
-  border-color: color-mix(in oklab, var(--accent) 60%, black);
+  border-color: transparent;
 }
 
 .btn-ghost { color: var(--text); }
@@ -386,16 +392,17 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   border: 0;
   padding: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .btn-link:hover { color: var(--text); }
 
 .btn-link-danger {
   background: none;
   border: 0;
-  padding: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
 }
 .btn-link-danger:hover { color: var(--danger); }
@@ -407,14 +414,15 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .preset-list li {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
+  min-height: 48px;
+  padding: 8px 12px;
   background: oklch(0.20 0.005 250);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -431,24 +439,24 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   min-width: 0;
 }
 .preset-list strong {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text);
 }
 .preset-list small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .preset-actions {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   align-items: center;
 }
 
 .preset-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -487,44 +495,41 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 
 /* ============ FORM ============ */
 .preset-form {
-  margin-top: 6px;
-  padding: 14px;
+  padding: 12px;
   border: 1px dashed var(--line);
   border-radius: var(--radius-md);
   background: oklch(0.195 0.005 250);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px 12px;
 }
 .form-eyebrow {
   grid-column: 1 / -1;
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
-  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 12px;
   color: var(--muted);
   min-width: 0;
 }
 .field span {
   font-weight: 500;
-  letter-spacing: 0.02em;
 }
 .field input {
   width: 100%;
-  padding: 8px 10px;
+  height: 32px;
+  padding: 0 8px;
   background: oklch(0.16 0.005 250);
   border: 1px solid var(--line-soft);
   color: var(--text);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 14px;
   outline: none;
   transition: border-color .15s, background .15s;
 }
@@ -543,7 +548,7 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 .preset-form-actions {
   grid-column: 1 / -1;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
   margin-top: 4px;
@@ -553,12 +558,12 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   margin: 4px 0 0;
   color: var(--danger);
   font-size: 12px;
-  min-height: 14px;
 }
+.error:empty { display: none; }
 
 /* ============ STATS ============ */
 /* Today's numbers lead; longer periods sit in one quiet row underneath. */
-.stats-card { gap: 14px; }
+.stats-card { gap: 12px; }
 .stats-today {
   display: flex;
   align-items: flex-end;
@@ -576,15 +581,15 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 .stats-today-value,
 .stats-streak-value,
 .stats-period-value {
-  font-family: "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, monospace;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  font-weight: 600;
   color: var(--text);
   line-height: 1;
 }
 .stats-today-value { font-size: 28px; }
 .stats-streak-value { font-size: 20px; }
-.stats-period-value { font-size: 15px; }
+.stats-period-value { font-size: 18px; }
 .stats-today-meta,
 .stats-streak-label { font-size: 12px; color: var(--muted); }
 .stats-periods {
@@ -597,12 +602,12 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-left: 1px solid var(--line-soft);
   min-width: 0;
 }
 .stats-period:first-child { padding-left: 0; border-left: 0; }
-.stats-period-label { font-size: 11px; color: var(--dim); }
+.stats-period-label { font-size: 12px; color: var(--dim); }
 
 /* ============ TOGGLES ============ */
 .toggle-list {
@@ -618,7 +623,8 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  min-height: 48px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line-soft);
   cursor: pointer;
   transition: background .12s;
@@ -632,8 +638,8 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
   gap: 2px;
   min-width: 0;
 }
-.toggle-label { font-size: 13px; color: var(--text); }
-.toggle-hint  { font-size: 11.5px; color: var(--muted); }
+.toggle-label { font-size: 14px; color: var(--text); }
+.toggle-hint  { font-size: 12px; color: var(--muted); }
 
 .switch { position: relative; flex-shrink: 0; display: inline-block; }
 .switch input {
@@ -647,7 +653,7 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 }
 .switch-track {
   display: block;
-  width: 36px;
+  width: 40px;
   height: 20px;
   border-radius: 999px;
   background: oklch(0.30 0.005 250);
@@ -657,22 +663,23 @@ details[open] .collapsible-trigger { padding-bottom: 12px; }
 }
 .switch-thumb {
   position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 16px;
-  height: 16px;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
   background: var(--text);
   transition: transform .2s, background .2s;
 }
 .switch input:checked + .switch-track {
   background: var(--accent);
-  border-color: color-mix(in oklab, var(--accent) 60%, black);
+  border-color: transparent;
 }
 .switch input:checked + .switch-track .switch-thumb {
-  transform: translateX(16px);
-  background: oklch(0.16 0.02 var(--accent-h));
+  transform: translateX(20px);
+  background: var(--on-accent);
 }
+
 .switch input:focus-visible + .switch-track {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
 }

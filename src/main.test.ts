@@ -92,6 +92,8 @@ describe("overtime UI", () => {
     expect(screen.getByTestId("timer-phase").textContent).toBe("Overtime");
     expect(screen.getByTestId("timer-display").textContent).toBe("+02:05");
     expect(screen.getByTestId("brand-dot").getAttribute("data-phase")).toBe("Overtime");
+    expect(document.getElementById("app")?.getAttribute("data-phase")).toBe("Overtime");
+
     expect(screen.getByTestId("btn-main").textContent?.trim()).toBe("Finish focus");
     expect((screen.getByTestId("btn-stop") as HTMLButtonElement).hidden).toBe(true);
   });
