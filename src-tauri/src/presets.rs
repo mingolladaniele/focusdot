@@ -33,7 +33,11 @@ pub struct PresetInput {
 pub struct PresetStore {
     presets: Vec<Preset>,
     /// Preset started most recently; drives the one-click Start in tray and dashboard.
-    #[serde(default, rename = "lastUsedId", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "lastUsedId",
+        skip_serializing_if = "Option::is_none"
+    )]
     last_used_id: Option<Uuid>,
 }
 

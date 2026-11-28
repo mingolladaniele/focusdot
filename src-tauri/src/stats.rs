@@ -54,9 +54,7 @@ pub fn calculate_stats(history: &History, now: DateTime<Utc>) -> Stats {
     let focus_minutes_this_year: u32 = history
         .sessions
         .iter()
-        .filter(|session| {
-            session.started_at.with_timezone(&Local).year() == now_local.year()
-        })
+        .filter(|session| session.started_at.with_timezone(&Local).year() == now_local.year())
         .map(|session| session.duration_minutes)
         .sum::<u32>();
 
