@@ -413,7 +413,7 @@ export function chipLabel(p: PresetRow): { label: string; detail: string } {
     : { label: p.name, detail: durations };
 }
 
-/** Idle chips show every preset with its real lengths; the one behind the main button is current. */
+/** Idle chips show every preset in list order with its real lengths; the current one is marked. */
 function renderPresetChips(): void {
   const chips = document.querySelector<HTMLElement>("[data-testid='preset-chips']");
   if (!chips) return;
