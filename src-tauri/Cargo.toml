@@ -1,6 +1,6 @@
 [package]
 name = "focusdot"
-version = "0.1.6"
+version = "0.1.7"
 description = "Minimalist system tray Pomodoro timer (focusdot)"
 authors = ["focusdot"]
 edition = "2021"
