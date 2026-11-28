@@ -1,82 +1,36 @@
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::stats::Stats;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotificationCopy {
     pub title: String,
     pub body: String,
 }
 
-pub fn focus_complete_message(stats: &Stats, break_minutes: u32) -> NotificationCopy {
-    let templates = [
-        (
-            "Nice focus sprint",
-            format!(
-                "{} min today. Take {} min to reset.",
-                stats.focus_minutes_today, break_minutes
-            ),
-        ),
-        (
-            "You are on track",
-            format!(
-                "{} sessions done. {} min break, then back in.",
-                stats.sessions_today, break_minutes
-            ),
-        ),
-        (
-            "Strong momentum",
-            format!(
-                "{} min banked today. Enjoy {} min break.",
-                stats.focus_minutes_today, break_minutes
-            ),
-        ),
-    ];
-    let idx = stats.sessions_today % templates.len();
+/// Title says what ended, body says the next step: no daily statistics.
+pub fn focus_complete_message(break_minutes: u32) -> NotificationCopy {
     NotificationCopy {
-        title: templates[idx].0.to_string(),
-        body: templates[idx].1.clone(),
+        title: "Focus done".to_string(),
+        body: format!("{} min break.", break_minutes),
     }
 }
 
-pub fn break_complete_message(stats: &Stats) -> NotificationCopy {
-    let templates = [
-        (
-            "Break complete",
-            format!(
-                "{} sessions today. Keep the {} day streak alive.",
-                stats.sessions_today, stats.current_streak_days
-            ),
-        ),
-        (
-            "Ready to focus",
-            format!(
-                "{} min logged today. Streak: {} days.",
-                stats.focus_minutes_today, stats.current_streak_days
-            ),
-        ),
-    ];
-    let idx = stats.sessions_today % templates.len();
+pub fn break_complete_message() -> NotificationCopy {
     NotificationCopy {
-        title: templates[idx].0.to_string(),
-        body: templates[idx].1.clone(),
+        title: "Break over".to_string(),
+        body: "Start the next focus when you are ready.".to_string(),
     }
 }
 
 pub fn overtime_started_message() -> NotificationCopy {
     NotificationCopy {
-        title: "Pomodoro complete".to_string(),
-        body: "Still tracking — press Stop when you are done.".to_string(),
+        title: "Overtime".to_string(),
+        body: "Press Finish focus when you are done.".to_string(),
     }
 }
 
-pub fn notify_focus_complete(
-    app: &AppHandle,
-    stats: &Stats,
-    break_minutes: u32,
-) -> Result<(), String> {
-    let copy = focus_complete_message(stats, break_minutes);
+pub fn notify_focus_complete(app: &AppHandle, break_minutes: u32) -> Result<(), String> {
+    let copy = focus_complete_message(break_minutes);
     app.notification()
         .builder()
         .title(&copy.title)
@@ -95,8 +49,8 @@ pub fn notify_overtime_started(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn notify_break_complete(app: &AppHandle, stats: &Stats) -> Result<(), String> {
-    let copy = break_complete_message(stats);
+pub fn notify_break_complete(app: &AppHandle) -> Result<(), String> {
+    let copy = break_complete_message();
     app.notification()
         .builder()
         .title(&copy.title)
