@@ -2,6 +2,31 @@
 
 All notable changes to focusdot are documented here. Releases follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.11] - 2026-11-28
+
+### Added
+
+- **Tray icon follows the state**: idle is a ring, drawn white on a dark taskbar and near-black on a light one, so it no longer disappears on the light Windows 11 bar. Paused focus is a green ring; running focus, overtime and break stay filled disks. The icon is drawn at the tray size of the primary monitor, so it stays sharp at 125% and 150%.
+- **Four-column statistics**: today, sessions, streak and the running cycle on one row, week, month and year underneath.
+
+### Changed
+
+- **Design tokens**: one phase colour shared by the timer, the tray icon and the accents, Segoe UI Variable, and spacing on a 4/8 px scale.
+- **Layout D**: the header carries the view title and the gear/back controls, and the timer card sits on the same grid instead of a stack of unrelated boxes.
+- **Presets live in Settings**, as flat rows with an explicit edit mode; the dashboard keeps the one-click chips and loses the duplicate list.
+- **The window follows its content**: 420 px wide, height from 360 to 640 px, always inside the work area above the taskbar.
+- Settings explain only what the label cannot, and the notification title says what ended while the body says the next step.
+
+### Fixed
+
+- **Preset chips** named a preset differently from the Start button; a duration-like name is normalised in one place.
+- **The window no longer ends up behind the taskbar**: it is placed inside the shell work area, taken from the shell app bar, for any taskbar side and scaling.
+- **Deleting a preset** asked for a second click that expired after 3 s while the row click submitted the form and failed validation; the confirmation is now inline in the row with its own buttons.
+- **Right click in the window** no longer opens the WebView context menu, and browser shortcuts (reload, print, devtools, view source) are suppressed.
+- **The tray menu no longer hides Quit under the taskbar**: on Windows the app draws its own popup and anchors it inside the work area, flipping above the cursor and growing left near the edges.
+
+0.1.7 to 0.1.10 were local test builds of this same batch and are not documented separately.
+
 ## [0.1.6] - 2026-10-11
 
 ### Changed
