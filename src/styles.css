@@ -84,6 +84,7 @@ main {
 
 /* Dashboard and Settings swap in place; only one is shown. */
 .view { display: flex; flex-direction: column; gap: 12px; }
+.settings-view .collapsible-card { margin-top: 0; }
 .settings-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .settings-head h2 { margin: 0; font-size: 14px; font-weight: 600; flex: 1; }
 .settings-timer {
@@ -333,23 +334,19 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
+/* Flat rows; the one being edited is named in the accent color. */
 .preset-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 48px;
-  padding: 8px 12px;
-  background: oklch(0.20 0.005 250);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  transition: background .15s, border-color .15s;
+  padding: 8px 0 8px 4px;
+  border-bottom: 1px solid var(--line-soft);
 }
-.preset-list li:hover {
-  background: var(--surface-2);
-}
+.preset-list li:last-child { border-bottom: 0; }
+.preset-list li.is-editing strong { color: var(--accent); }
 
 .preset-meta {
   display: flex;
@@ -367,11 +364,17 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
   color: var(--muted);
 }
 
+/* Actions stay visible but quiet until the row is hovered or edited. */
 .preset-actions {
   display: flex;
   gap: 4px;
   align-items: center;
+  opacity: 0.6;
+  transition: opacity .12s;
 }
+.preset-list li:hover .preset-actions,
+.preset-list li:focus-within .preset-actions,
+.preset-list li.is-editing .preset-actions { opacity: 1; }
 
 .preset-icon-btn {
   width: 32px;
@@ -415,9 +418,8 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 /* ============ FORM ============ */
 .preset-form {
   padding: 12px;
-  border: 1px dashed var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
-  background: oklch(0.195 0.005 250);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px 12px;
@@ -444,7 +446,7 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
   width: 100%;
   height: 32px;
   padding: 0 8px;
-  background: oklch(0.16 0.005 250);
+  background: var(--surface-2);
   border: 1px solid var(--line-soft);
   color: var(--text);
   border-radius: var(--radius-sm);
@@ -580,11 +582,4 @@ main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 
 .switch input:focus-visible + .switch-track {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
-}
-
-/* ============ SMALL VIEWPORTS ============ */
-@media (max-width: 520px) {
-  .preset-form   { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .preset-form > label.field:first-of-type { grid-column: 1 / -1; }
-  .preset-form-actions { grid-column: 1 / -1; }
 }

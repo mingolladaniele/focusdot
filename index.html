@@ -53,49 +53,6 @@
         </div>
       </section>
 
-
-      <!-- ============ PRESETS ============ -->
-      <section class="card collapsible-card" aria-labelledby="presets-title">
-        <details class="collapsible" data-testid="presets-section">
-          <summary class="collapsible-trigger section-head">
-            <h2 id="presets-title">Manage presets</h2>
-            <span class="collapsible-chevron" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </span>
-          </summary>
-          <div class="collapsible-body">
-            <ul id="preset-list" class="preset-list" data-testid="preset-list"></ul>
-
-            <form id="preset-form" class="preset-form">
-              <div class="form-eyebrow">New preset</div>
-              <input type="hidden" id="preset-id" name="presetId" value="" />
-              <label class="field" for="preset-name">
-                <span>Name</span>
-                <input id="preset-name" name="name" placeholder="Deep work" required />
-              </label>
-              <label class="field" for="focus-minutes">
-                <span>Focus minutes</span>
-                <input id="focus-minutes" name="focusMinutes" type="number" min="1" value="25" required />
-              </label>
-              <label class="field" for="break-minutes">
-                <span>Break minutes</span>
-                <input id="break-minutes" name="breakMinutes" type="number" min="1" value="5" required />
-              </label>
-              <label class="field" for="cycles">
-                <span>Cycles</span>
-                <input id="cycles" name="cycles" type="number" min="1" value="1" />
-              </label>
-              <div class="preset-form-actions">
-                <button class="btn btn-primary" type="submit" id="preset-submit">Save preset</button>
-                <button type="button" class="btn btn-link" id="preset-cancel-edit" hidden>Cancel edit</button>
-              </div>
-            </form>
-            <p id="preset-error" class="error" role="alert"></p>
-          </div>
-        </details>
-      </section>
       </div>
 
       <!-- ============ SETTINGS ============ -->
@@ -156,6 +113,48 @@
             <button type="button" id="reset-history" class="btn-link-danger" title="Delete all focus history">Reset</button>
           </div>
         </div>
+        <!-- ============ PRESETS ============ -->
+        <section class="card collapsible-card" aria-labelledby="presets-title">
+          <details class="collapsible" data-testid="presets-section">
+            <summary class="collapsible-trigger section-head">
+              <h2 id="presets-title">Presets</h2>
+              <span class="collapsible-chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </span>
+            </summary>
+            <div class="collapsible-body">
+              <ul id="preset-list" class="preset-list" data-testid="preset-list"></ul>
+
+              <form id="preset-form" class="preset-form">
+                <div class="form-eyebrow" id="preset-form-title">New preset</div>
+                <input type="hidden" id="preset-id" name="presetId" value="" />
+                <label class="field" for="preset-name">
+                  <span>Name</span>
+                  <input id="preset-name" name="name" placeholder="Deep work" required />
+                </label>
+                <label class="field" for="focus-minutes">
+                  <span>Focus (min)</span>
+                  <input id="focus-minutes" name="focusMinutes" type="number" min="1" value="25" required />
+                </label>
+                <label class="field" for="break-minutes">
+                  <span>Break (min)</span>
+                  <input id="break-minutes" name="breakMinutes" type="number" min="1" value="5" required />
+                </label>
+                <label class="field" for="cycles">
+                  <span>Cycles</span>
+                  <input id="cycles" name="cycles" type="number" min="1" value="1" />
+                </label>
+                <div class="preset-form-actions">
+                  <button class="btn btn-primary" type="submit" id="preset-submit">Save preset</button>
+                  <button type="button" class="btn btn-link" id="preset-cancel-edit" hidden>Cancel</button>
+                </div>
+              </form>
+              <p id="preset-error" class="error" role="alert"></p>
+            </div>
+          </details>
+        </section>
         <p class="app-version" data-testid="app-version"></p>
       </section>
     </main>

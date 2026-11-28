@@ -321,11 +321,21 @@ async function bindViews(): Promise<void> {
   }
 }
 
-function setPresetEditingMode(editing: boolean): void {
+/** Pass the preset being edited, or null to go back to creating a new one. */
+function setPresetEditingMode(editing: PresetRow | null): void {
+  const title = document.querySelector<HTMLElement>("#preset-form-title");
   const submit = document.querySelector<HTMLButtonElement>("#preset-submit");
   const cancel = document.querySelector<HTMLButtonElement>("#preset-cancel-edit");
-  if (submit) submit.textContent = editing ? "Update preset" : "Save preset";
+  if (title) title.textContent = editing ? `Edit ${editing.name}` : "New preset";
+  if (submit) submit.textContent = editing ? "Save" : "Save preset";
   if (cancel) cancel.hidden = !editing;
+  markEditingRow(editing?.id ?? "");
+}
+
+function markEditingRow(id: string): void {
+  document.querySelectorAll<HTMLLIElement>("#preset-list li").forEach((li) => {
+    li.classList.toggle("is-editing", id !== "" && li.dataset.id === id);
+  });
 }
 
 export async function bootstrap(): Promise<void> {
@@ -435,6 +445,7 @@ async function loadPresets(): Promise<void> {
   list.innerHTML = "";
   for (const p of presets) {
     const li = document.createElement("li");
+    li.dataset.id = p.id;
 
     const meta = document.createElement("div");
     meta.className = "preset-meta";
@@ -462,7 +473,7 @@ async function loadPresets(): Promise<void> {
       if (fm) fm.value = String(p.focusMinutes);
       if (bm) bm.value = String(p.breakMinutes);
       if (cy) cy.value = String(p.cycles);
-      setPresetEditingMode(true);
+      setPresetEditingMode(p);
       nameIn?.focus();
     });
     actions.appendChild(edit);
@@ -477,6 +488,7 @@ async function loadPresets(): Promise<void> {
 
     list.appendChild(li);
   }
+  markEditingRow(document.querySelector<HTMLInputElement>("#preset-id")?.value ?? "");
 }
 
 function bindPresetForm(): void {
@@ -489,7 +501,7 @@ function bindPresetForm(): void {
     form.reset();
     const hid = document.querySelector<HTMLInputElement>("#preset-id");
     if (hid) hid.value = "";
-    setPresetEditingMode(false);
+    setPresetEditingMode(null);
     if (error) error.textContent = "";
   });
 
@@ -512,7 +524,7 @@ function bindPresetForm(): void {
     form.reset();
     const hid = document.querySelector<HTMLInputElement>("#preset-id");
     if (hid) hid.value = "";
-    setPresetEditingMode(false);
+    setPresetEditingMode(null);
     if (error) error.textContent = "";
     await loadPresets();
     await refreshQuickStartView();

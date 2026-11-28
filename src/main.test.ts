@@ -37,6 +37,12 @@ const APP_HTML = (() => {
   return html.slice(start, end);
 })();
 
+/** Presets live at the bottom of Settings: open the view, then the collapsed section. */
+function openPresets(): void {
+  showView("settings");
+  document.querySelector<HTMLDetailsElement>("[data-testid='presets-section']")!.open = true;
+}
+
 beforeEach(() => {
   document.body.innerHTML = APP_HTML;
   invoke.mockReset();
@@ -123,11 +129,23 @@ describe("dashboard layout", () => {
     expect(statsIdx).toBe(timerIdx + 1);
   });
 
-  it("opens on the dashboard with settings hidden and presets collapsed", () => {
+  it("opens on the dashboard with settings hidden, and presets live in settings", () => {
     expect(screen.getByTestId("dashboard-view").hidden).toBe(false);
     expect(screen.getByTestId("settings-view").hidden).toBe(true);
     expect((screen.getByTestId("presets-section") as HTMLDetailsElement).open).toBe(false);
+    expect(screen.getByTestId("settings-view").contains(screen.getByTestId("presets-section"))).toBe(true);
+    expect(screen.getByTestId("dashboard-view").contains(screen.getByTestId("presets-section"))).toBe(false);
   });
+
+  it("shows the four statistics columns and no year or session count", () => {
+    const labels = Array.from(
+      document.querySelectorAll<HTMLElement>(".stats-card .stats-period-label")
+    ).map((el) => el.textContent);
+    expect(labels).toEqual(["Today", "Week", "Month", "Streak"]);
+    expect(document.querySelector("[data-testid='focus-this-year']")).toBeNull();
+    expect(document.querySelector("[data-testid='sessions-today']")).toBeNull();
+  });
+
 });
 
 describe("settings window", () => {
@@ -479,10 +497,11 @@ describe("settings window", () => {
       return Promise.resolve(undefined);
     });
     await bootstrap();
+    openPresets();
 
     await userEvent.type(screen.getByLabelText("Name"), "Focus");
-    expect((screen.getByLabelText("Focus minutes") as HTMLInputElement).value).toBe("25");
-    expect((screen.getByLabelText("Break minutes") as HTMLInputElement).value).toBe("5");
+    expect((screen.getByLabelText("Focus (min)") as HTMLInputElement).value).toBe("25");
+    expect((screen.getByLabelText("Break (min)") as HTMLInputElement).value).toBe("5");
     await userEvent.click(screen.getByRole("button", { name: "Save preset" }));
 
     expect(invoke).toHaveBeenCalledWith("save_preset", {
@@ -688,12 +707,31 @@ describe("friction removal", () => {
   it("requires a second click to delete a preset", async () => {
     mockBackend();
     await bootstrap();
+    openPresets();
     const del = screen.getAllByRole("button", { name: "Delete preset" })[0];
 
     await userEvent.click(del);
     expect(invoke).not.toHaveBeenCalledWith("delete_preset", { id: "p1" });
     await userEvent.click(del);
     expect(invoke).toHaveBeenCalledWith("delete_preset", { id: "p1" });
+  });
+
+  it("names the preset being edited and marks its row", async () => {
+    mockBackend();
+    await bootstrap();
+    openPresets();
+
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("New preset");
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit preset" })[0]);
+
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("Edit Pomodoro");
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    const editing = document.querySelector<HTMLLIElement>("#preset-list li.is-editing");
+    expect(editing?.dataset.id).toBe("p1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.querySelector("#preset-form-title")?.textContent).toBe("New preset");
+    expect(document.querySelector("#preset-list li.is-editing")).toBeNull();
   });
 
   it("shows the current cycle for multi-cycle presets", () => {
