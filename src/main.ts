@@ -2,13 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { parsePresetForm } from "./presets";
-import {
-  statFocusTodayValue,
-  statPeriodMinutesValue,
-  statSessionsTodayValue,
-  statSessionsWord,
-  statStreakValue
-} from "./stats";
+import { statFocusTodayValue, statPeriodMinutesValue, statStreakValue } from "./stats";
 
 export type PresetRow = {
   id: string;
@@ -56,8 +50,8 @@ export function shouldRefreshStatsAfterTick(
 }
 
 const PHASE_LABEL: Record<TimerSnapshot["phase"], string> = {
-  Idle: "Idle",
-  Focus: "Focus session",
+  Idle: "",
+  Focus: "Focus",
   Overtime: "Overtime",
   Break: "Break"
 };
@@ -211,15 +205,12 @@ function timerProgressPercent(snapshot: TimerSnapshot): number {
 export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
   const phaseEl = document.querySelector<HTMLElement>("[data-testid='timer-phase']");
   const timeEl = document.querySelector<HTMLElement>("[data-testid='timer-display']");
-  const dot = document.querySelector<HTMLElement>("[data-testid='brand-dot']");
   currentSnapshot = snapshot;
   const idle = snapshot.phase === "Idle";
 
   if (phaseEl) {
+    // Idle needs no label: the button names the preset and the digits show its length.
     let label = PHASE_LABEL[snapshot.phase];
-    if (idle && quickStartPreset) {
-      label = `Ready · ${quickStartPreset.name}`;
-    }
     const totalCycles = snapshot.total_cycles ?? 0;
     if (!idle && totalCycles > 1) {
       label = `${label} · ${totalCycles - snapshot.cycles_remaining} of ${totalCycles}`;
@@ -238,11 +229,10 @@ export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
       timeEl.textContent = formatMmSs(snapshot.remaining_seconds);
     }
   }
-  if (dot) {
-    dot.setAttribute("data-phase", snapshot.phase);
-  }
-  // The phase color (green, blue in break) follows from this attribute in styles.css.
-  document.getElementById("app")?.setAttribute("data-phase", snapshot.phase);
+  // Phase color (green, blue in break) and paused dimming follow from these attributes in styles.css.
+  const app = document.getElementById("app");
+  app?.setAttribute("data-phase", snapshot.phase);
+  app?.setAttribute("data-running", String(idle || snapshot.running));
 
   const settingsTimer = document.querySelector<HTMLElement>("[data-testid='settings-timer']");
   if (settingsTimer) {
@@ -251,26 +241,7 @@ export function applyTimerSnapshot(snapshot: TimerSnapshot): void {
       settingsTimer.textContent = `${timeEl.textContent}${snapshot.running ? "" : " · paused"}`;
     }
   }
-  const statusPill = document.querySelector<HTMLElement>("[data-testid='status-pill']");
-  const statusText = statusPill?.querySelector<HTMLElement>(".status-text");
   const railFill = document.querySelector<HTMLElement>(".timer-card .rail-fill");
-  if (statusPill) {
-    statusPill.setAttribute("data-phase", snapshot.phase);
-    if (snapshot.phase === "Idle") {
-      statusPill.removeAttribute("data-running");
-    } else {
-      statusPill.setAttribute("data-running", snapshot.running ? "true" : "false");
-    }
-  }
-  if (statusText) {
-    const short: Record<TimerSnapshot["phase"], string> = {
-      Idle: "Idle",
-      Focus: "Focus",
-      Overtime: "Overtime",
-      Break: "Break"
-    };
-    statusText.textContent = short[snapshot.phase];
-  }
   if (railFill) {
     const pct = timerProgressPercent(snapshot);
     railFill.style.width = `${pct}%`;
@@ -303,6 +274,23 @@ export function showView(view: View): void {
   if (settings) settings.hidden = view !== "settings";
   gear?.setAttribute("aria-pressed", String(view === "settings"));
   document.getElementById("app")?.scrollIntoView?.({ block: "start" });
+}
+
+/**
+ * The window is as tall as its content: every change of view, phase or open section resizes it
+ * (the backend caps the height and keeps the bottom edge above the taskbar).
+ */
+export function fitWindowToContent(): void {
+  const app = document.getElementById("app");
+  if (!app || typeof ResizeObserver === "undefined") return;
+  let lastHeight = 0;
+  const observer = new ResizeObserver(() => {
+    const height = Math.ceil(app.getBoundingClientRect().height);
+    if (height === lastHeight || height === 0) return;
+    lastHeight = height;
+    void invoke("fit_window", { height }).catch(() => {});
+  });
+  observer.observe(app);
 }
 
 function currentView(): View {
@@ -352,6 +340,7 @@ export async function bootstrap(): Promise<void> {
   await bindAutostart();
   bindTimerControls();
   await bindViews();
+  fitWindowToContent();
   // Stats are day-based; reopening the dashboard tomorrow must not show yesterday's numbers.
   window.addEventListener("focus", () => {
     void loadStats();
@@ -385,18 +374,12 @@ export async function bootstrap(): Promise<void> {
 
 async function loadStats(): Promise<void> {
   const stats = await invoke<StatsResponse>("get_stats");
-  const sessionsToday = document.querySelector<HTMLElement>("[data-testid='sessions-today']");
   const focusThisWeek = document.querySelector<HTMLElement>("[data-testid='focus-this-week']");
   const focusThisMonth = document.querySelector<HTMLElement>("[data-testid='focus-this-month']");
-  const focusThisYear = document.querySelector<HTMLElement>("[data-testid='focus-this-year']");
   const focusToday = document.querySelector<HTMLElement>("[data-testid='focus-today']");
   const streak = document.querySelector<HTMLElement>("[data-testid='streak-days']");
-  if (sessionsToday) sessionsToday.textContent = statSessionsTodayValue(stats.sessionsToday);
-  const sessionsWord = document.querySelector<HTMLElement>("[data-testid='sessions-word']");
-  if (sessionsWord) sessionsWord.textContent = statSessionsWord(stats.sessionsToday);
   if (focusThisWeek) focusThisWeek.textContent = statPeriodMinutesValue(stats.focusMinutesThisWeek);
   if (focusThisMonth) focusThisMonth.textContent = statPeriodMinutesValue(stats.focusMinutesThisMonth);
-  if (focusThisYear) focusThisYear.textContent = statPeriodMinutesValue(stats.focusMinutesThisYear);
   if (focusToday) focusToday.textContent = statFocusTodayValue(stats.focusMinutesToday);
   if (streak) streak.textContent = statStreakValue(stats.currentStreakDays);
 }
@@ -429,20 +412,8 @@ function renderPresetChips(): void {
     });
     chips.appendChild(chip);
   }
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "chip chip--add";
-  add.textContent = "+ New preset";
-  add.addEventListener("click", openNewPresetForm);
-  chips.appendChild(add);
 }
 
-function openNewPresetForm(): void {
-  const section = document.querySelector<HTMLDetailsElement>("[data-testid='presets-section']");
-  if (section) section.open = true;
-  const name = document.querySelector<HTMLInputElement>("#preset-name");
-  name?.focus();
-}
 
 /** Re-render the Idle view after presets or the quick-start preset changed. */
 async function refreshQuickStartView(): Promise<void> {

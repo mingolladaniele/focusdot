@@ -2,18 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   statFocusTodayValue,
   statPeriodMinutesValue,
-  statSessionsTodayValue,
-  statSessionsWord,
   statStreakValue,
   statWeekValue
 } from "./stats";
 
 describe("stats tile values", () => {
-  it("formats session count", () => {
-    expect(statSessionsTodayValue(0)).toBe("0");
-    expect(statSessionsTodayValue(3)).toBe("3");
-  });
-
   it("formats focus minutes today", () => {
     expect(statFocusTodayValue(0)).toBe("0m");
     expect(statFocusTodayValue(45)).toBe("45m");
@@ -21,9 +14,9 @@ describe("stats tile values", () => {
   });
 
   it("formats streak days", () => {
-    expect(statStreakValue(0)).toBe("—");
-    expect(statStreakValue(1)).toBe("1");
-    expect(statStreakValue(7)).toBe("7");
+    expect(statStreakValue(0)).toBe("0d");
+    expect(statStreakValue(1)).toBe("1d");
+    expect(statStreakValue(7)).toBe("7d");
   });
 
   it("formats week minutes", () => {
@@ -42,14 +35,6 @@ describe("statPeriodMinutesValue", () => {
   it("drops minutes from 10 hours up", () => {
     expect(statPeriodMinutesValue(600)).toBe("10h");
     expect(statPeriodMinutesValue(3688)).toBe("61h");
-  });
-});
-
-describe("statSessionsWord", () => {
-  it("pluralises the session count", () => {
-    expect(statSessionsWord(0)).toBe("sessions");
-    expect(statSessionsWord(1)).toBe("session");
-    expect(statSessionsWord(2)).toBe("sessions");
   });
 });
 

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyTimerSnapshot,
   bootstrap,
+  fitWindowToContent,
   mainActionFor,
   shouldRefreshStatsAfterTick,
   showsStop,
@@ -91,7 +92,6 @@ describe("overtime UI", () => {
 
     expect(screen.getByTestId("timer-phase").textContent).toBe("Overtime");
     expect(screen.getByTestId("timer-display").textContent).toBe("+02:05");
-    expect(screen.getByTestId("brand-dot").getAttribute("data-phase")).toBe("Overtime");
     expect(document.getElementById("app")?.getAttribute("data-phase")).toBe("Overtime");
 
     expect(screen.getByTestId("btn-main").textContent?.trim()).toBe("Finish focus");
@@ -143,9 +143,9 @@ describe("settings window", () => {
       overtime_seconds: 0
     });
 
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus session");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus");
     expect(screen.getByTestId("timer-display").textContent).toBe("02:05");
-    expect(screen.getByTestId("brand-dot").getAttribute("data-phase")).toBe("Focus");
+    expect(document.getElementById("app")?.getAttribute("data-phase")).toBe("Focus");
     expect(screen.getByTestId("btn-main").textContent?.trim()).toBe("Pause");
   });
 
@@ -165,22 +165,9 @@ describe("settings window", () => {
     expect((screen.getByTestId("btn-stop") as HTMLButtonElement).hidden).toBe(false);
   });
 
-  it("updates status pill and progress rail from snapshot", () => {
-    document.body.innerHTML = `
-    <main id="app">
-      <span class="brand-dot" data-testid="brand-dot"></span>
-      <span class="status-pill" data-testid="status-pill"><span class="status-text">Idle</span></span>
-      <section class="card timer-card">
-        <p class="phase" data-testid="timer-phase">Idle</p>
-        <p class="time" data-testid="timer-display">--:--</p>
-        <div class="rail"><div class="rail-fill" style="width:0%"></div></div>
-        <button data-testid="btn-main"><span class="btn-label"></span></button>
-        <button data-testid="btn-stop"></button>
-      </section>
-    </main>`;
-
-    applyTimerSnapshot({
-      phase: "Focus",
+  it("updates progress rail and paused state from snapshot", () => {
+    const snap = {
+      phase: "Focus" as const,
       running: true,
       remaining_seconds: 750,
       focus_minutes: 25,
@@ -188,14 +175,15 @@ describe("settings window", () => {
       cycles_remaining: 0,
       auto_start_next: false,
       overtime_seconds: 0
-    });
-
-    const pill = screen.getByTestId("status-pill");
+    };
+    applyTimerSnapshot(snap);
     const rail = document.querySelector<HTMLElement>(".timer-card .rail-fill");
-    const statusText = pill.querySelector(".status-text");
-    expect(pill.getAttribute("data-phase")).toBe("Focus");
-    expect(statusText?.textContent).toBe("Focus");
     expect(rail?.style.width).toBe("50%");
+    expect(document.getElementById("app")?.getAttribute("data-running")).toBe("true");
+
+    applyTimerSnapshot({ ...snap, running: false });
+    expect(document.getElementById("app")?.getAttribute("data-running")).toBe("false");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus (paused)");
   });
 
   it("invokes pause_timer when Pause is clicked", async () => {
@@ -321,12 +309,10 @@ describe("settings window", () => {
 
     await bootstrap();
 
-    expect(screen.getByTestId("sessions-today").textContent).toBe("2");
     expect(screen.getByTestId("focus-today").textContent).toBe("50m");
-    expect(screen.getByTestId("streak-days").textContent).toBe("3");
+    expect(screen.getByTestId("streak-days").textContent).toBe("3d");
     expect(screen.getByTestId("focus-this-week").textContent).toBe("1h 20m");
     expect(screen.getByTestId("focus-this-month").textContent).toBe("5h 20m");
-    expect(screen.getByTestId("focus-this-year").textContent).toBe("25h");
     expect(invoke).toHaveBeenCalledWith("get_stats");
   });
 
@@ -454,7 +440,6 @@ describe("settings window", () => {
     });
 
     expect(statsCalls).toBeGreaterThan(afterBootstrap);
-    expect(screen.getByTestId("sessions-today").textContent).toBe("2");
     expect(screen.getByTestId("focus-today").textContent).toBe("50m");
   });
 
@@ -605,13 +590,13 @@ describe("friction removal", () => {
 
     expect(mainLabel()).toBe("Start Pomodoro");
     expect(screen.getByTestId("timer-display").textContent).toBe("25:00");
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Ready · Pomodoro");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("");
     expect(stopHidden()).toBe(true);
 
     const chips = screen.getByTestId("preset-chips");
     expect(chips.hidden).toBe(false);
     const labels = Array.from(chips.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["Deep work50/10", "+ New preset"]);
+    expect(labels).toEqual(["Deep work50/10"]);
 
     await userEvent.click(screen.getByTestId("btn-main"));
     expect(invoke).toHaveBeenCalledWith("quick_start");
@@ -622,14 +607,6 @@ describe("friction removal", () => {
     await bootstrap();
     await userEvent.click(screen.getByRole("button", { name: /Deep work/ }));
     expect(invoke).toHaveBeenCalledWith("start_preset", { id: "p2" });
-  });
-
-  it("+ New preset opens the manage section", async () => {
-    mockBackend();
-    await bootstrap();
-    await userEvent.click(screen.getByRole("button", { name: "+ New preset" }));
-    expect((screen.getByTestId("presets-section") as HTMLDetailsElement).open).toBe(true);
-    expect(document.activeElement?.id).toBe("preset-name");
   });
 
   it("main button is the only action that changes per state", () => {
@@ -721,7 +698,7 @@ describe("friction removal", () => {
 
   it("shows the current cycle for multi-cycle presets", () => {
     applyTimerSnapshot({ ...focusSnap, total_cycles: 4, cycles_remaining: 2 });
-    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus session · 2 of 4");
+    expect(screen.getByTestId("timer-phase").textContent).toBe("Focus · 2 of 4");
   });
 });
 
@@ -822,5 +799,36 @@ describe("settings view", () => {
     await bootstrap();
     expect(screen.getByTestId("app-version").textContent).toBe("focusdot v0.1.5");
     expect(screen.getByTestId("settings-view").contains(document.querySelector("#reset-history"))).toBe(true);
+  });
+});
+
+describe("window height", () => {
+  it("asks the backend to fit the window whenever the content height changes", () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          notify = cb;
+        }
+        observe(): void {}
+      }
+    );
+    invoke.mockResolvedValue(undefined);
+    const app = document.getElementById("app")!;
+    let height = 317.4;
+    app.getBoundingClientRect = () => ({ height }) as DOMRect;
+
+    fitWindowToContent();
+    notify();
+    notify();
+    height = 441;
+    notify();
+
+    expect(invoke.mock.calls).toEqual([
+      ["fit_window", { height: 318 }],
+      ["fit_window", { height: 441 }]
+    ]);
+    vi.unstubAllGlobals();
   });
 });

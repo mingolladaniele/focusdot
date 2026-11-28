@@ -20,9 +20,10 @@
         "label": "main",
         "title": "focusdot",
         "width": 420,
-        "height": 640,
+        "height": 360,
         "visible": false,
-        "resizable": true
+        "resizable": false,
+        "maximizable": false
       }
     ]
   },

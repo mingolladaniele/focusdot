@@ -29,7 +29,7 @@ use crate::tray::{
     install_tray, refresh_tray_menu, set_tray_icon_phase, set_tray_tooltip, tray_tooltip,
     window_title_icon,
 };
-use crate::window_layout::show_main_window_bottom_right;
+use crate::window_layout::{fit_main_window_height, show_main_window_bottom_right};
 
 /// `FOCUSDOT_DATA_DIR` points the app at a throwaway profile (manual testing without
 /// touching real stats); otherwise data lives under AppData.
@@ -330,6 +330,12 @@ fn skip_break(
     Ok(snapshot)
 }
 
+/// The dashboard reports its content height after every layout change; the window follows it.
+#[tauri::command]
+fn fit_window(window: tauri::WebviewWindow, height: f64) {
+    fit_main_window_height(&window, height);
+}
+
 /// Converts wall-clock readings into whole elapsed seconds, carrying the sub-second remainder.
 pub struct WallClock {
     last: SystemTime,
@@ -518,6 +524,7 @@ pub fn run() {
             resume_timer,
             stop_timer,
             skip_break,
+            fit_window,
             autostart::is_autostart_enabled,
             autostart::set_autostart_enabled
         ])

@@ -66,15 +66,6 @@ main {
   margin: 0 auto;
 }
 
-/* ============ HEADER ============ */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.brand { display: flex; align-items: center; gap: 8px; }
-.topbar-right { display: flex; align-items: center; gap: 8px; }
-
 .icon-btn {
   width: 32px;
   height: 32px;
@@ -103,93 +94,6 @@ main {
   color: var(--muted);
 }
 .app-version { margin: 0; font-size: 12px; color: var(--dim); text-align: center; }
-.brand h1 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-}
-.brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--text);
-  transition: background .25s, box-shadow .25s;
-}
-.brand-dot[data-phase="Focus"],
-.brand-dot[data-phase="Overtime"],
-.brand-dot[data-phase="Break"] {
-  background: var(--accent);
-  box-shadow: none;
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px 5px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: oklch(0.20 0.005 250);
-  border: 1px solid var(--line-soft);
-}
-.status-pulse {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--text);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 35%, transparent);
-  transition: background .2s, box-shadow .2s;
-}
-.status-pill[data-phase="Idle"] {
-  color: color-mix(in oklab, var(--text) 72%, var(--muted));
-  border-color: color-mix(in oklab, var(--text) 22%, var(--line-soft));
-}
-.status-pill[data-phase="Idle"] .status-pulse {
-  background: var(--text);
-}
-.status-pill[data-phase="Focus"] {
-  color: color-mix(in oklab, var(--focus) 85%, var(--text));
-  background: color-mix(in srgb, var(--focus) 16%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--focus) 38%, var(--line-soft));
-}
-.status-pill[data-phase="Focus"] .status-pulse {
-  background: var(--focus);
-}
-.status-pill[data-phase="Focus"][data-running="true"] .status-pulse {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-.status-pill[data-phase="Overtime"] {
-  color: color-mix(in oklab, var(--focus) 85%, var(--text));
-  background: color-mix(in srgb, var(--focus) 16%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--focus) 38%, var(--line-soft));
-}
-.status-pill[data-phase="Overtime"] .status-pulse {
-  background: var(--focus);
-}
-.status-pill[data-phase="Overtime"][data-running="true"] .status-pulse {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-.status-pill[data-phase="Break"] {
-  color: color-mix(in oklab, var(--break) 82%, var(--text));
-  background: color-mix(in srgb, var(--break) 14%, oklch(0.20 0.005 250));
-  border-color: color-mix(in srgb, var(--break) 35%, var(--line-soft));
-}
-.status-pill[data-phase="Break"] .status-pulse {
-  background: var(--break);
-}
-.status-pill[data-phase="Break"][data-running="true"] .status-pulse {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-@keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.4; transform: scale(0.85); }
-}
-
 /* ============ CARDS / SECTIONS ============ */
 .card {
   background: var(--surface);
@@ -259,10 +163,15 @@ details:not([open]) .collapsible-trigger { padding-bottom: 12px; }
 details[open] .collapsible-trigger { padding-bottom: 8px; }
 
 /* ============ TIMER ============ */
+/* Layout D: phase, digits, actions and chips centered; the gear sits in the card corner. */
+.timer-card { position: relative; align-items: center; text-align: center; }
+.timer-settings { position: absolute; top: 8px; right: 8px; }
 .timer-card .phase {
   margin: 0;
+  min-height: 20px;
   color: var(--muted);
   font-size: 14px;
+  line-height: 20px;
 }
 .timer-card .time {
   margin: 0;
@@ -273,10 +182,16 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text);
+  transition: opacity .2s;
 }
+/* Paused: digits and progress dim; overtime digits take the phase color. */
+main[data-running="false"] .timer-card .time,
+main[data-running="false"] .rail-fill { opacity: 0.4; }
+main[data-phase="Overtime"] .timer-card .time { color: var(--accent); }
 
 .rail {
   position: relative;
+  align-self: stretch;
   height: 4px;
   border-radius: 999px;
   background: oklch(0.25 0.005 250);
@@ -292,20 +207,24 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
 
 .controls {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-top: 4px;
 }
+/* Sized to its label, not the card: the digits stay the dominant element. */
 .btn-main {
-  flex: 1;
   justify-content: center;
+  min-width: 176px;
+  max-width: 100%;
   height: 36px;
-  padding: 0 16px;
+  padding: 0 20px;
   font-size: 14px;
 }
+.btn-main .btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn-main .btn-icon svg { width: 100%; height: 100%; display: block; }
 .btn-stop {
-  height: 36px;
+  height: 32px;
   padding: 0 12px;
   border-radius: var(--radius-md);
   font-size: 14px;
@@ -316,6 +235,7 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
 .preset-chips {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
 .preset-chips:empty { display: none; }
@@ -333,7 +253,6 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
 }
 .chip:hover { background: var(--surface-3); color: var(--text); }
 .chip small { color: var(--dim); margin-left: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.chip--add { border-style: dashed; }
 
 /* ============ BUTTONS ============ */
 [hidden] { display: none !important; }
@@ -562,51 +481,30 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
 .error:empty { display: none; }
 
 /* ============ STATS ============ */
-/* Today's numbers lead; longer periods sit in one quiet row underneath. */
-.stats-card { gap: 12px; }
-.stats-today {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-}
-.stats-today-main,
-.stats-streak {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.stats-streak { align-items: flex-end; }
-.stats-today-value,
-.stats-streak-value,
-.stats-period-value {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--text);
-  line-height: 1;
-}
-.stats-today-value { font-size: 28px; }
-.stats-streak-value { font-size: 20px; }
-.stats-period-value { font-size: 18px; }
-.stats-today-meta,
-.stats-streak-label { font-size: 12px; color: var(--muted); }
+/* One row of four figures under the timer card, no card of its own. */
+.stats-card { background: transparent; border: 0; padding: 0 0 4px; }
 .stats-periods {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .stats-period {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 8px;
+  gap: 2px;
+  padding: 0 16px;
   border-left: 1px solid var(--line-soft);
   min-width: 0;
 }
-.stats-period:first-child { padding-left: 0; border-left: 0; }
+.stats-period:first-child { border-left: 0; }
+.stats-period-value {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text);
+  white-space: nowrap;
+}
 .stats-period-label { font-size: 12px; color: var(--dim); }
 
 /* ============ TOGGLES ============ */
@@ -689,5 +587,4 @@ details[open] .collapsible-trigger { padding-bottom: 8px; }
   .preset-form   { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .preset-form > label.field:first-of-type { grid-column: 1 / -1; }
   .preset-form-actions { grid-column: 1 / -1; }
-  .timer-card .time { font-size: 52px; }
 }
