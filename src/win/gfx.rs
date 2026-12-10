@@ -322,8 +322,17 @@ impl Gfx {
 
     /// Width of `text` in logical px.
     pub fn measure(&self, f: Font, text: &str) -> f32 {
+        self.measure_with(f, text, false)
+    }
+
+    /// Width of `text` drawn with tabular figures (as `Prim::Text { tabular: true }`).
+    pub fn measure_nums(&self, f: Font, text: &str) -> f32 {
+        self.measure_with(f, text, true)
+    }
+
+    fn measure_with(&self, f: Font, text: &str, tabular: bool) -> f32 {
         let mut m = DWRITE_TEXT_METRICS::default();
-        if let Ok(l) = self.layout(f, text, 10000.0, 100.0, false) {
+        if let Ok(l) = self.layout(f, text, 10000.0, 100.0, tabular) {
             unsafe {
                 let _ = l.GetMetrics(&mut m);
             }

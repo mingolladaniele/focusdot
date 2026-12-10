@@ -443,7 +443,7 @@ impl Ui {
                     let lf = if active { F12_500 } else { F12 };
                     let mut w = 26.0 + gfx.measure(lf, &label);
                     if !detail.is_empty() {
-                        w += 6.0 + gfx.measure(F12, &detail);
+                        w += 6.0 + gfx.measure_nums(F12, &detail);
                     }
                     (p.id, label, detail, w.min(ir - il), active)
                 })
