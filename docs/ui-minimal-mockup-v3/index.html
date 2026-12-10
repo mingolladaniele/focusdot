@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>focusdot UI minimale v3</title>
+<style>
+:root {
+  --page: #0a0b0c; --page-text: #c9ccd0; --page-head: #eceff2; --page-dim: #8f9296;
+  --mica: #1a1b1e; --menu: #2b2b2e;
+  --layer: rgba(255, 255, 255, .035); --layer-hover: rgba(255, 255, 255, .06);
+  --fill-btn: rgba(255, 255, 255, .09); --hair: rgba(255, 255, 255, .055);
+  --edge: rgba(255, 255, 255, .08);
+  --t1: rgba(255, 255, 255, .92); --t2: rgba(255, 255, 255, .60); --t3: rgba(255, 255, 255, .40);
+  --green: #58b473; --on-green: #0b1a10; --red: #d67b7a;
+  --r-s: 8px; --r-m: 12px; --r-pill: 999px;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--page-text); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 24px 16px 48px; }
+.intro, section { max-width: 1380px; margin: 0 auto 48px; }
+h1 { font-size: 22px; font-weight: 600; color: var(--page-head); margin-bottom: 8px; }
+h2 { font-size: 18px; font-weight: 600; color: var(--page-head); margin-bottom: 6px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--page-head); margin: 16px 0 6px; }
+p, li { max-width: 900px; margin-bottom: 4px; }
+ul { padding-left: 18px; }
+.gc { margin: 8px 0 16px; }
+.gc b { color: var(--page-head); font-weight: 600; }
+.screens { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.shot .cap { font-size: 13px; color: var(--page-dim); margin-bottom: 6px; }
+.shot .size { font-size: 12px; color: var(--page-dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.cmp .screens { align-items: flex-end; flex-wrap: nowrap; gap: 16px; }
+
+body.one { padding: 12px; }
+body.one .intro { display: none; }
+body.one section { margin: 0; width: 426px; }
+body.one .screens { flex-direction: column; gap: 20px; }
+body.one.cmpmode section { width: auto; }
+body.one.cmpmode .screens { flex-direction: row; }
+
+/* Window: Windows 11 rounded corners, Mica, hairline edge. */
+.win { background: var(--mica); border-radius: 8px; box-shadow: 0 0 0 1px var(--edge); color: var(--t1); font: 400 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; overflow: hidden; position: relative; }
+.tb { height: 32px; display: flex; align-items: center; padding-left: 12px; color: var(--t3); font-size: 12px; }
+.tb .caps { margin-left: auto; display: flex; }
+.tb .caps span { width: 46px; height: 32px; display: grid; place-items: center; }
+.tb svg { width: 10px; height: 10px; fill: none; stroke: var(--t2); stroke-width: 1; }
+.tb .gearc svg { width: 14px; height: 14px; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ico { width: 16px; height: 16px; fill: none; stroke: var(--t2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ico.s { width: 14px; height: 14px; }
+.btn { height: 32px; line-height: 32px; padding: 0 18px; border-radius: var(--r-pill); background: var(--fill-btn); color: var(--t1); font-weight: 500; font-size: 13px; text-align: center; white-space: nowrap; }
+.tbtn { height: 32px; line-height: 32px; padding: 0 12px; border-radius: var(--r-pill); color: var(--t2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.split { display: flex; align-items: center; height: 32px; border-radius: var(--r-pill); background: var(--fill-btn); font-size: 13px; font-weight: 500; }
+.split .m { padding: 0 12px 0 18px; }
+.split .c { height: 20px; border-left: 1px solid var(--hair); padding: 0 10px 0 8px; display: grid; place-items: center; }
+.digits { font: 300 44px/52px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.digits.m { font-size: 36px; line-height: 44px; }
+.hero { font: 300 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
+.hero.m { font-size: 24px; line-height: 32px; }
+.lab { font-size: 12px; line-height: 16px; color: var(--t3); letter-spacing: .01em; }
+.lab2 { font-size: 12px; line-height: 16px; color: var(--t2); letter-spacing: .01em; }
+.chips { display: flex; gap: 2px; flex-wrap: wrap; }
+.chip { height: 26px; line-height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; color: var(--t2); }
+.chip b { font-weight: 400; color: var(--t3); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--layer-hover); color: var(--t1); }
+.center { text-align: center; }
+.rowx { display: flex; align-items: center; gap: 6px; }
+
+/* settings, compact */
+.set { padding: 4px 12px 12px; }
+.group { background: var(--layer); border-radius: var(--r-m); margin-bottom: 6px; }
+.row { display: flex; align-items: center; min-height: 40px; padding: 8px 12px; position: relative; font-size: 13px; line-height: 18px; gap: 12px; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--hair); }
+.row .txt { flex: 1; }
+.row .hint { font-size: 12px; line-height: 16px; color: var(--t3); }
+.sw { width: 36px; height: 18px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .5); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .75); top: 3px; left: 3px; }
+.sw.on { background: var(--green); border-color: var(--green); }
+.sw.on::after { width: 12px; height: 12px; top: 2px; left: 20px; background: var(--on-green); }
+.stat { display: flex; justify-content: space-between; padding: 10px 12px 12px; font-size: 12px; color: var(--t3); }
+.stat b { display: block; font: 400 14px/18px "Segoe UI Variable Display", "Segoe UI", sans-serif; color: var(--t1); font-variant-numeric: tabular-nums; }
+
+/* Windows 11 dark context menu (tray and right click) */
+.menu { background: var(--menu); border-radius: 8px; box-shadow: 0 0 0 1px var(--edge); padding: 4px; font: 400 13px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--t1); }
+.mi { height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 4px; gap: 24px; white-space: nowrap; }
+.mi .k { margin-left: auto; color: var(--t3); font-variant-numeric: tabular-nums; }
+.mi.dis { color: var(--t3); }
+.mi.hot { background: rgba(255, 255, 255, .06); }
+.msep { height: 1px; background: rgba(255, 255, 255, .08); margin: 4px -4px; }
+.tip { display: inline-block; background: var(--menu); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge); padding: 6px 10px; font-size: 12px; line-height: 16px; color: var(--t1); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 18L9 12L15 6"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9L12 15L18 9"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M9 6L15 12L9 18"/></symbol>
+  <symbol id="cmin" viewBox="0 0 10 10"><path d="M0 5.5h10"/></symbol>
+  <symbol id="cclose" viewBox="0 0 10 10"><path d="M.5 .5l9 9M9.5 .5l-9 9"/></symbol>
+</svg>
+
+<template id="tbA"><div class="tb"><span class="caps"><span class="gearc"><svg><use href="#gear"/></svg></span><span><svg><use href="#cmin"/></svg></span><span><svg><use href="#cclose"/></svg></span></span></div></template>
+<template id="settingsCompact"><div class="set">
+  <div class="group">
+    <div class="row"><div class="txt">Auto-start next focus</div><div class="sw"></div></div>
+    <div class="row"><div class="txt">Overtime tracking<div class="hint">Count past 0:00 until Finish focus</div></div><div class="sw on"></div></div>
+    <div class="row"><div class="txt">Notifications</div><div class="sw"></div></div>
+    <div class="row"><div class="txt">Launch at startup</div><div class="sw"></div></div>
+  </div>
+  <div class="group"><div class="row"><div class="txt">Presets</div><span class="lab">3</span><svg class="ico s"><use href="#right"/></svg></div></div>
+  <div class="group"><div class="stat"><div><b>45m</b>Today</div><div><b>3h 5m</b>Week</div><div><b>12h</b>Month</div><div><b>4d</b>Streak</div></div>
+    <div class="row"><div class="txt">Reset focus history</div><span class="tbtn" style="height:24px;line-height:24px">Reset</span></div></div>
+</div></template>
+
+<div class="intro">
+  <h1>focusdot, UI minimale v3: tre livelli di riduzione</h1>
+  <p>Stile della v2 (Mica, angoli 8/12/pillola, Segoe UI Variable leggera), ma finestra dimensionata sul contenuto. Tre prototipi, dal più vicino a oggi al più radicale. Tutte le funzioni restano raggiungibili; cambia solo quanto sta a vista. Passaggio di design con Opus 5.5 e le skill pbakaus/impeccable (distill: "progressive disclosure", "one primary action") e anthropics/skills frontend-design.</p>
+
+  <h3>Dimensioni misurate (px logici, area client senza barra del titolo)</h3>
+  <ul>
+    <li>Oggi: 420 x 316 a riposo, 420 x 270 in focus, impostazioni fino a 420 x 640 con scroll. Con la barra del titolo la finestra a riposo occupa 420 x 348 (525 x 435 px fisici al 125%).</li>
+    <li>A, compatto: 248 x 172 a riposo, 248 x 120 in focus, impostazioni 248 x 330.</li>
+    <li>B, solo stato e un bottone: 208 x 96 a riposo, 208 x 96 in focus, nessuna barra del titolo; impostazioni come A.</li>
+    <li>C, quasi solo tray: nessuna finestra del timer (0 x 0), menu del tray largo circa 230; finestra solo per le impostazioni, come A.</li>
+  </ul>
+
+  <h3>Elemento per elemento: a vista o un clic più in là</h3>
+  <ul>
+    <li>Barra del titolo: A la tiene ridotta (niente testo "focusdot", ingranaggio accanto a riduci e chiudi). B e C non la hanno: B è un pannello che si apre dal tray e si chiude con Esc o cliccando fuori, come i pannelli di Windows 11.</li>
+    <li>Titolo della fase: resta, è l'informazione principale quando lavori. Il nome del preset passa a tooltip (A, B) o al menu (C).</li>
+    <li>Statistiche Today/Week/Month/Streak: in A una sola riga "Today 45m · 4d" sotto i comandi, tutte e quattro al passaggio del mouse; in B e C solo nelle impostazioni, in alto nel gruppo del reset, e nel tooltip del tray.</li>
+    <li>Ingranaggio: A nella barra del titolo; B nel menu col tasto destro sul pannello; C voce Settings del menu del tray (c'è già).</li>
+    <li>Stop: A bottone di testo accanto a Pause; B nel menu col tasto destro e nel menu del tray; C nel menu del tray (c'è già).</li>
+    <li>Chip dei preset: A riga compatta a riposo; B freccia del bottone Start (split button) che apre l'elenco; C sottomenu "Other presets" del tray (c'è già).</li>
+  </ul>
+</div>
+
+<section id="cmp" class="cmp">
+  <h2>Confronto in scala reale, a riposo</h2>
+  <p class="gc">Stessa scala per tutte: oggi, A, B e il menu di C, come appaiono sullo schermo.</p>
+  <div class="screens">
+    <div class="shot"><div class="cap">Oggi</div><img src="../ui-minimal-mockup-v2/img/now-01-idle.png" style="width:434px;display:block" alt=""><div class="size">420 x 316 + barra 32</div></div>
+    <div class="shot"><div class="cap">A</div><div data-a-idle></div><div class="size">248 x 172 + barra 32</div></div>
+    <div class="shot"><div class="cap">B</div><div data-b-idle></div><div class="size">208 x 96</div></div>
+    <div class="shot"><div class="cap">C</div><div data-c-idle></div><div class="size">menu del tray</div></div>
+  </div>
+</section>
+
+<section id="A">
+  <h2>A, compatto</h2>
+  <p class="gc"><b>Si guadagna:</b> finestra 2.5 volte più piccola, tutto ancora a un clic, nessuna abitudine da cambiare. <b>Costa:</b> resta una finestra con barra del titolo e quattro tipi di elementi (cifre, bottone, chip, riga statistiche).</p>
+  <div class="screens">
+    <div class="shot"><div class="cap">Riposo</div><div class="win" style="width:248px" data-a-idle-src>
+      <div data-tbA></div>
+      <div style="padding:0 16px 16px">
+        <div class="digits center">25:00</div>
+        <div class="rowx" style="justify-content:center;margin-top:8px"><span class="btn">Start Pomodoro</span></div>
+        <div class="chips" style="justify-content:center;margin-top:10px"><span class="chip on">Pomodoro<b>25/5</b></span><span class="chip">Deep<b>50/10</b></span><span class="chip">T<b>1/1</b></span></div>
+        <div class="lab center" style="margin-top:10px">Today 45m · 4d streak</div>
+      </div></div><div class="size">248 x 172</div></div>
+    <div class="shot"><div class="cap">Focus</div><div class="win" style="width:248px">
+      <div data-tbA></div>
+      <div style="padding:0 16px 16px">
+        <div class="hero center">Focus</div>
+        <div class="rowx" style="justify-content:center;margin-top:12px"><span class="btn">Pause</span><span class="tbtn">Stop</span></div>
+        <div class="lab center" style="margin-top:10px">Today 45m · 4d streak</div>
+      </div></div><div class="size">248 x 120</div></div>
+    <div class="shot"><div class="cap">Pausa</div><div class="win" style="width:248px">
+      <div data-tbA></div>
+      <div style="padding:0 16px 16px">
+        <div class="hero center" style="color:var(--t2)">Paused</div>
+        <div class="rowx" style="justify-content:center;margin-top:12px"><span class="btn">Resume</span><span class="tbtn">Stop</span></div>
+        <div class="lab center" style="margin-top:10px">Today 45m · 4d streak</div>
+      </div></div><div class="size">248 x 120</div></div>
+    <div class="shot"><div class="cap">Break</div><div class="win" style="width:248px">
+      <div data-tbA></div>
+      <div style="padding:0 16px 16px">
+        <div class="lab2 center">Break</div>
+        <div class="digits center">04:59</div>
+        <div class="rowx" style="justify-content:center;margin-top:8px"><span class="btn">End break</span></div>
+      </div></div><div class="size">248 x 124</div></div>
+    <div class="shot"><div class="cap">Statistiche al passaggio sulla riga</div><span class="tip">Today 45m · Week 3h 5m · Month 12h · Streak 4d</span></div>
+    <div class="shot"><div class="cap">Impostazioni</div><div class="win" style="width:248px">
+      <div class="tb"><span class="gearc" style="display:grid;place-items:center;width:20px"><svg class="ico s"><use href="#back"/></svg></span><span style="margin-left:6px;color:var(--t1);font-size:13px;font-weight:600">Settings</span><span class="caps"><span><svg><use href="#cmin"/></svg></span><span><svg><use href="#cclose"/></svg></span></span></div>
+      <div data-settings></div></div><div class="size">248 x 330</div></div>
+  </div>
+  <ul style="margin-top:16px">
+    <li>Testi delle impostazioni accorciati per stare in 248 px: "Auto-start next focus", "Launch at startup", suggerimento "Count past 0:00 until Finish focus". Stessi interruttori, stesso significato.</li>
+    <li>I preset si gestiscono in una sottopagina (riga "Presets" con il numero), così la pagina principale non si allunga mai.</li>
+  </ul>
+</section>
+
+<section id="B">
+  <h2>B, solo stato e un bottone</h2>
+  <p class="gc"><b>Si guadagna:</b> un pannello da 208 x 96 che appare sopra il tray e sparisce da solo: lo apri, premi, torni al lavoro. <b>Costa:</b> Stop, preset e impostazioni sono dietro un clic (freccia o tasto destro), e il pannello non resta aperto sullo schermo.</p>
+  <div class="screens">
+    <div class="shot"><div class="cap">Riposo</div><div class="win" style="width:208px" data-b-idle-src>
+      <div style="padding:14px 16px 16px">
+        <div class="digits m">25:00</div>
+        <div class="rowx" style="margin-top:4px"><span class="split"><span class="m">Start Pomodoro</span><span class="c"><svg class="ico s"><use href="#chev"/></svg></span></span></div>
+      </div></div><div class="size">208 x 96</div></div>
+    <div class="shot"><div class="cap">Freccia di Start</div><div class="menu" style="width:208px">
+      <div class="mi hot">Pomodoro<span class="k">25/5</span></div><div class="mi">Deep<span class="k">50/10</span></div><div class="mi">T<span class="k">1/1</span></div>
+    </div></div>
+    <div class="shot"><div class="cap">Focus</div><div class="win" style="width:208px">
+      <div style="padding:14px 16px 16px">
+        <div class="hero m" style="height:44px;line-height:44px">Focus</div>
+        <div class="rowx" style="margin-top:4px"><span class="btn">Pause</span></div>
+      </div></div><div class="size">208 x 96</div></div>
+    <div class="shot"><div class="cap">Pausa</div><div class="win" style="width:208px">
+      <div style="padding:14px 16px 16px">
+        <div class="hero m" style="height:44px;line-height:44px;color:var(--t2)">Paused</div>
+        <div class="rowx" style="margin-top:4px"><span class="btn">Resume</span></div>
+      </div></div><div class="size">208 x 96</div></div>
+    <div class="shot"><div class="cap">Break</div><div class="win" style="width:208px">
+      <div style="padding:14px 16px 16px">
+        <div class="rowx" style="align-items:baseline;gap:8px"><span class="digits m">04:59</span><span class="lab2">Break</span></div>
+        <div class="rowx" style="margin-top:4px"><span class="btn">End break</span></div>
+      </div></div><div class="size">208 x 96</div></div>
+    <div class="shot"><div class="cap">Tasto destro sul pannello (in focus)</div><div class="menu" style="width:208px">
+      <div class="mi">Stop</div><div class="msep"></div><div class="mi dis">Pomodoro · Today 45m</div><div class="mi">Settings</div>
+    </div></div>
+    <div class="shot"><div class="cap">Impostazioni (finestra a parte, come A)</div><div class="win" style="width:248px">
+      <div class="tb"><span style="color:var(--t1);font-size:13px;font-weight:600">Settings</span><span class="caps"><span><svg><use href="#cmin"/></svg></span><span><svg><use href="#cclose"/></svg></span></span></div>
+      <div data-settings></div></div><div class="size">248 x 330</div></div>
+  </div>
+  <ul style="margin-top:16px">
+    <li>Allineamento a sinistra invece che centrato: in un pannello piccolo il testo allineato a sinistra si legge prima e occupa meno spazio.</li>
+    <li>Nel break il tempo resta (non stai lavorando), con "Break" accanto alle cifre invece che sopra, per tenere l'altezza fissa a 96.</li>
+  </ul>
+</section>
+
+<section id="C">
+  <h2>C, quasi solo tray</h2>
+  <p class="gc"><b>Si guadagna:</b> nessuna finestra del timer: tutto si fa dal menu del tray, che già oggi ha ogni comando; la finestra esiste solo per le impostazioni. Zero motivi per guardare lo schermo. <b>Costa:</b> niente cifre grandi nemmeno a riposo o nel break, il tempo del break si legge solo nel menu o nel tooltip; il menu è disegnato da Windows, quindi lo stile è quello di sistema.</p>
+  <div class="screens">
+    <div class="shot"><div class="cap">Riposo (clic sul tray)</div><div class="menu" style="width:232px" data-c-idle-src>
+      <div class="mi hot">Start Pomodoro<span class="k">25/5</span></div>
+      <div class="mi">Other presets<svg class="ico s" style="margin-left:auto"><use href="#right"/></svg></div>
+      <div class="msep"></div>
+      <div class="mi dis">Today 45m · 4d streak</div>
+      <div class="mi">Settings</div>
+      <div class="msep"></div>
+      <div class="mi">Quit</div>
+    </div></div>
+    <div class="shot"><div class="cap">Focus</div><div class="menu" style="width:232px">
+      <div class="mi dis">Focus · Pomodoro</div>
+      <div class="mi hot">Pause</div><div class="mi">Stop</div>
+      <div class="msep"></div><div class="mi">Settings</div><div class="msep"></div><div class="mi">Quit</div>
+    </div></div>
+    <div class="shot"><div class="cap">Pausa</div><div class="menu" style="width:232px">
+      <div class="mi dis">Paused · Pomodoro</div>
+      <div class="mi hot">Resume</div><div class="mi">Stop</div>
+      <div class="msep"></div><div class="mi">Settings</div><div class="msep"></div><div class="mi">Quit</div>
+    </div></div>
+    <div class="shot"><div class="cap">Break</div><div class="menu" style="width:232px">
+      <div class="mi dis">Break<span class="k">4 min left</span></div>
+      <div class="mi hot">End break</div>
+      <div class="msep"></div><div class="mi">Settings</div><div class="msep"></div><div class="mi">Quit</div>
+    </div></div>
+    <div class="shot"><div class="cap">Impostazioni (unica finestra)</div><div class="win" style="width:248px">
+      <div class="tb"><span style="color:var(--t1);font-size:13px;font-weight:600">focusdot</span><span class="caps"><span><svg><use href="#cmin"/></svg></span><span><svg><use href="#cclose"/></svg></span></span></div>
+      <div data-settings></div></div><div class="size">248 x 330</div></div>
+  </div>
+  <ul style="margin-top:16px">
+    <li>Clic sinistro e destro sul tray aprono lo stesso menu. La prima riga, grigia e non cliccabile, dice lo stato; in focus non mostra il tempo, nel break sì.</li>
+    <li>Il tooltip del tray resta com'è ("focusdot · Focus · 12 min left").</li>
+  </ul>
+</section>
+
+<script>
+const T = id => document.getElementById(id).innerHTML;
+document.querySelectorAll("[data-tbA]").forEach(e => e.outerHTML = T("tbA"));
+document.querySelectorAll("[data-settings]").forEach(e => e.outerHTML = T("settingsCompact"));
+for (const k of ["a", "b", "c"]) {
+  const src = document.querySelector(`[data-${k}-idle-src]`);
+  const dst = document.querySelector(`[data-${k}-idle]`);
+  if (src && dst) dst.outerHTML = src.outerHTML;
+}
+const only = new URLSearchParams(location.search).get("only");
+if (only) {
+  document.body.classList.add("one");
+  if (only === "cmp") document.body.classList.add("cmpmode");
+  document.querySelectorAll("section").forEach(s => { if (s.id !== only) s.remove(); });
+}
+</script>
+</body>
+</html>
