@@ -145,6 +145,15 @@ impl Core {
         Ok(())
     }
 
+    /// Makes a preset the quick start one without starting it (the check in Settings).
+    pub fn select_preset(&mut self, id: Uuid) -> Result<(), String> {
+        if self.presets.get(id).is_none() {
+            return Err("preset not found".to_string());
+        }
+        self.presets.mark_used(id);
+        self.save_presets()
+    }
+
     pub fn quick_start(&mut self) -> Result<(), String> {
         let id = self
             .presets
@@ -174,6 +183,16 @@ impl Core {
             self.timer = self.timer.clone().stop();
             self.focus_started_at = None;
         }
+    }
+
+    /// Stop button of the popup: like [`Core::stop`], but in overtime the focus is logged and
+    /// the session ends without a break.
+    pub fn end_session(&mut self) {
+        if self.timer.phase() == Phase::Overtime {
+            self.finalize_overtime_session();
+        }
+        self.timer = self.timer.clone().stop();
+        self.focus_started_at = None;
     }
 
     fn finalize_overtime_session(&mut self) {
@@ -313,6 +332,40 @@ mod tests {
         assert_eq!(core.presets.all()[0].name, "Pomodoro");
         assert!(dir.path().join("presets.json").exists());
         assert!(!dir.path().join("history.json").exists());
+    }
+
+    #[test]
+    fn ending_the_session_in_overtime_logs_it_and_goes_idle() {
+        let (_dir, mut core) = core();
+        core.set_overtime_tracking_enabled(true);
+        core.quick_start().unwrap();
+        core.tick(25 * 60);
+        core.tick(61);
+        assert_eq!(core.snapshot().phase, Phase::Overtime);
+        core.end_session();
+        assert_eq!(core.snapshot().phase, Phase::Idle);
+        assert_eq!(core.history.sessions.len(), 1);
+        assert_eq!(core.history.sessions[0].duration_minutes, 27);
+    }
+
+    #[test]
+    fn selecting_a_preset_changes_the_quick_start_without_starting() {
+        let (dir, mut core) = core();
+        let deep = core
+            .save_preset(PresetInput {
+                id: None,
+                name: "Deep".to_string(),
+                focus_minutes: 50,
+                break_minutes: 10,
+                cycles: 1,
+            })
+            .unwrap();
+        core.select_preset(deep.id).unwrap();
+        assert_eq!(core.quick_start_preset().unwrap().name, "Deep");
+        assert_eq!(core.snapshot().phase, crate::timer::Phase::Idle);
+        let saved = std::fs::read_to_string(dir.path().join("presets.json")).unwrap();
+        assert!(saved.contains(&deep.id.to_string()));
+        assert!(core.select_preset(Uuid::new_v4()).is_err());
     }
 
     #[test]

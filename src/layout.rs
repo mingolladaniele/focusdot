@@ -88,9 +88,11 @@ pub fn usable_area(monitor: Rect, work: Rect, taskbar: Option<Taskbar>) -> Rect 
 ///
 /// A window taller or wider than the usable area keeps its top-left inside it, so the visible
 /// part is the beginning of the window and the overflow is cut at the screen edge.
-pub fn anchor_bottom_right(usable: Rect, width: i32, height: i32) -> (i32, i32) {
-    let right = usable.right - EDGE_MARGIN;
-    let bottom = usable.bottom - EDGE_MARGIN;
+/// `margin` is the gap to the usable edges in physical px (the tray popup uses 12 logical px,
+/// as Glance does).
+pub fn anchor_bottom_right(usable: Rect, width: i32, height: i32, margin: i32) -> (i32, i32) {
+    let right = usable.right - margin;
+    let bottom = usable.bottom - margin;
     let x = (right - width).max(usable.left);
     let y = (bottom - height).max(usable.top);
     (x, y)
@@ -232,13 +234,13 @@ mod tests {
     fn the_window_sits_in_its_own_monitor_with_a_margin() {
         let primary = rect(0, 0, 1920, 1140);
         assert_eq!(
-            anchor_bottom_right(primary, 543, 442),
+            anchor_bottom_right(primary, 543, 442, 8),
             (1920 - 8 - 543, 1140 - 8 - 442)
         );
 
         let secondary = rect(-1920, 0, 0, 1140);
         assert_eq!(
-            anchor_bottom_right(secondary, 543, 442),
+            anchor_bottom_right(secondary, 543, 442, 8),
             (-1920 + 1920 - 8 - 543, 1140 - 8 - 442)
         );
     }
@@ -246,8 +248,9 @@ mod tests {
     #[test]
     fn a_window_taller_than_the_usable_area_keeps_its_top_inside() {
         let usable = rect(0, 0, 1920, 560);
-        assert_eq!(anchor_bottom_right(usable, 543, 800), (1920 - 8 - 543, 0));
-        assert_eq!(anchor_bottom_right(usable, 2000, 800), (0, 0));
+        assert_eq!(anchor_bottom_right(usable, 543, 800, 8), (1920 - 8 - 543, 0));
+        assert_eq!(anchor_bottom_right(usable, 2000, 800, 8), (0, 0));
+        assert_eq!(anchor_bottom_right(usable, 310, 120, 15), (1920 - 15 - 310, 560 - 15 - 120));
     }
 
     #[test]
