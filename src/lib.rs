@@ -4,12 +4,14 @@
 
 pub mod core;
 pub mod history;
+pub mod icons;
 pub mod layout;
 pub mod notifications;
 pub mod presets;
 pub mod settings;
 pub mod stats;
 pub mod storage;
+pub mod svg;
 pub mod timer;
 pub mod tray_model;
 pub mod view;

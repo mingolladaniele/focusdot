@@ -414,7 +414,7 @@ mod tests {
         std::fs::write(dir.path().join("presets.json"), presets).unwrap();
         std::fs::write(dir.path().join("settings.json"), settings).unwrap();
         std::fs::write(dir.path().join("history.json"), history).unwrap();
-        let mut core = Core::load(dir.path());
+        let core = Core::load(dir.path());
         assert!(core.settings.overtime_tracking_enabled);
         core.save_presets().unwrap();
         core.save_settings();
