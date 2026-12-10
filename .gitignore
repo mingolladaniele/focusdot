@@ -46,3 +46,6 @@ worktrees/
 
 # ── Local documentation & plans (not published) ──
 docs/
+!docs/
+docs/*
+!docs/rust-parity.md
