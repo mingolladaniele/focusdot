@@ -51,7 +51,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_CONTEXTMENU, WM_COPYDATA, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION,
     WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NULL,
     WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETICON, WM_SETTINGCHANGE, WM_SIZE,
-    WM_SYSCOMMAND, WM_TIMER, WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
+    WM_SYSCOMMAND, WM_TIMER, SC_MAXIMIZE, SIZE_MAXIMIZED, WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MINIMIZEBOX,
     WS_OVERLAPPED, WS_POPUP, WS_SYSMENU, WS_TABSTOP, HTCLIENT,
 };
@@ -1125,6 +1125,12 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         WM_ERASEBKGND => Some(LRESULT(1)),
         WM_CLOSE => done(with_app(App::hide)),
         WM_SYSCOMMAND if (wp.0 & 0xfff0) as u32 == SC_MINIMIZE => done(with_app(App::hide)),
+        // Never maximized: no maximize box, and Win+Up / snap requests are swallowed.
+        WM_SYSCOMMAND if (wp.0 & 0xfff0) as u32 == SC_MAXIMIZE => Some(LRESULT(0)),
+        WM_SIZE if wp.0 as u32 == SIZE_MAXIMIZED => {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+            Some(LRESULT(0))
+        }
         WM_SIZE if wp.0 as u32 == SIZE_MINIMIZED => {
             let _ = ShowWindow(hwnd, SW_RESTORE);
             done(with_app(App::hide))
