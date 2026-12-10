@@ -2,6 +2,7 @@
 //! (sizes in logical px, measured against the WebView with UI Automation).
 
 use std::collections::HashSet;
+use std::time::Instant;
 
 use uuid::Uuid;
 
@@ -12,6 +13,107 @@ use focusdot::timer::{Phase, TimerSnapshot};
 use focusdot::view::{self, Glyph};
 
 use super::gfx::{alpha, display_font, font, rgb, Align, Color, Font, Gfx, Icon, Prim, R};
+
+/// A value moving towards its target over `dur` seconds, like a CSS transition.
+#[derive(Clone, Copy)]
+pub struct Tween {
+    from: f32,
+    to: f32,
+    start: Option<Instant>,
+    dur: f32,
+    linear: bool,
+}
+
+impl Tween {
+    const fn new(dur: f32, linear: bool) -> Self {
+        Self {
+            from: 0.0,
+            to: 0.0,
+            start: None,
+            dur,
+            linear,
+        }
+    }
+
+    fn progress(&self, now: Instant) -> f32 {
+        match self.start {
+            Some(s) => (now.duration_since(s).as_secs_f32() / self.dur).min(1.0),
+            None => 1.0,
+        }
+    }
+
+    pub fn value(&self, now: Instant) -> f32 {
+        let t = self.progress(now);
+        let k = if self.linear { t } else { ease(t) };
+        self.from + (self.to - self.from) * k
+    }
+
+    /// Starts moving to `to` from wherever the value is now.
+    pub fn set(&mut self, to: f32, now: Instant) {
+        if to != self.to {
+            self.from = self.value(now);
+            self.to = to;
+            self.start = Some(now);
+        }
+    }
+
+    pub fn snap(&mut self, to: f32) {
+        self.from = to;
+        self.to = to;
+        self.start = None;
+    }
+
+    pub fn moving(&self, now: Instant) -> bool {
+        self.progress(now) < 1.0
+    }
+}
+
+/// CSS `ease`, cubic-bezier(0.25, 0.1, 0.25, 1).
+fn ease(t: f32) -> f32 {
+    let bez = |a: f32, b: f32, s: f32| 3.0 * a * s * (1.0 - s).powi(2) + 3.0 * b * s * s * (1.0 - s) + s.powi(3);
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    for _ in 0..20 {
+        let mid = (lo + hi) / 2.0;
+        if bez(0.25, 0.25, mid) < t {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    bez(0.1, 1.0, (lo + hi) / 2.0)
+}
+
+/// The transitions of `styles.css`: switch thumb and track .2s ease, chevron .2s ease,
+/// rail width .4s linear.
+pub struct Anim {
+    pub now: Instant,
+    pub switches: [Tween; 4],
+    pub chevron: Tween,
+    pub rail: Tween,
+}
+
+impl Anim {
+    pub fn moving(&self) -> bool {
+        self.switches.iter().any(|t| t.moving(self.now))
+            || self.chevron.moving(self.now)
+            || self.rail.moving(self.now)
+    }
+}
+
+impl Default for Anim {
+    fn default() -> Self {
+        Self {
+            now: Instant::now(),
+            switches: [Tween::new(0.2, false); 4],
+            chevron: Tween::new(0.2, false),
+            rail: Tween::new(0.4, true),
+        }
+    }
+}
+
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
+}
 
 pub const WIDTH: f32 = 420.0;
 const PAD: f32 = 16.0;
@@ -130,6 +232,7 @@ pub struct Ui {
     pub focus_visible: bool,
     pub focused_field: Option<usize>,
     pub scroll: f32,
+    pub anim: Anim,
 }
 
 impl Default for Ui {
@@ -147,6 +250,7 @@ impl Default for Ui {
             focus_visible: false,
             focused_field: None,
             scroll: 0.0,
+            anim: Anim::default(),
         }
     }
 }
@@ -362,7 +466,7 @@ impl Ui {
         y += 56.0 + GAP;
 
         f.rect(R::new(il, y, ir - il, 4.0), 2.0, Some(RAIL), None);
-        let pct = view::progress(snap);
+        let pct = self.anim.rail.value(self.anim.now);
         if pct > 0.0 {
             f.rect(
                 R::new(il, y, (ir - il) * pct, 4.0),
@@ -557,18 +661,13 @@ impl Ui {
         sy + 24.0 + 2.0 + L12 + 4.0
     }
 
-    fn switch(&self, f: &mut Frame, r: R, on: bool, acc: Color, on_acc: Color) {
-        if on {
-            f.rect(r, 10.0, Some(acc), None);
-        } else {
-            f.rect(r, 10.0, Some(TRACK), Some(LINE));
-        }
-        let x = if on { r.l + 3.0 + 20.0 } else { r.l + 3.0 };
+    fn switch(&self, f: &mut Frame, r: R, t: f32, acc: Color, on_acc: Color) {
+        f.rect(r, 10.0, Some(mix(TRACK, acc, t)), Some(mix(LINE, acc, t)));
         f.prims.push(Prim::Circle {
-            cx: x + 7.0,
+            cx: r.l + 3.0 + 20.0 * t + 7.0,
             cy: r.t + 10.0,
             radius: 7.0,
-            fill: if on { on_acc } else { TEXT },
+            fill: mix(TEXT, on_acc, t),
         });
     }
 
@@ -612,7 +711,7 @@ impl Ui {
         let list = R::new(l, y, r - l, list_h);
         f.rect(list, 8.0, Some(TOGGLE_BG), None);
         let mut ry = y + 1.0;
-        for (i, ((label, hint, on), h)) in rows.iter().zip(&heights).enumerate() {
+        for (i, ((label, hint, _), h)) in rows.iter().zip(&heights).enumerate() {
             let hit = Hit::Toggle(i);
             let row = R::new(l + 1.0, ry, r - l - 2.0, *h);
             if self.hovered(hit) {
@@ -635,7 +734,7 @@ impl Ui {
                 f.text(R::new(l + 17.0, ty + L14 + 2.0, 300.0, L12), hint, F12, MUTED, Align::Left);
             }
             let sr = R::new(r - 1.0 - 16.0 - 40.0, ry + (h - border - 20.0) / 2.0, 40.0, 20.0);
-            self.switch(f, sr, *on, acc, on_acc);
+            self.switch(f, sr, self.anim.switches[i].value(self.anim.now), acc, on_acc);
             if border > 0.0 {
                 f.rect(R::new(l + 1.0, ry + h - 1.0, r - l - 2.0, 1.0), 0.0, Some(LINE_SOFT), None);
             }
@@ -715,7 +814,7 @@ impl Ui {
             icon: Icon::Chevron,
             r: R::new(r - 1.0 - 16.0 - 14.0, top + 1.0 + 12.0 + 1.8, 14.0, 14.0),
             color: MUTED,
-            rotate: if self.presets_open { 180.0 } else { 0.0 },
+            rotate: 180.0 * self.anim.chevron.value(self.anim.now),
         });
         f.add(Hit::PresetsHeader, head, 11.0, None);
         let mut y = top + 1.0 + head_h;

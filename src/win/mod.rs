@@ -81,6 +81,7 @@ const WM_REFIT: u32 = WM_APP + 5;
 const TRAY_ID: u32 = 1;
 const TIMER_TICK: usize = 1;
 const TIMER_DISARM: usize = 2;
+const TIMER_ANIM: usize = 3;
 const SINGLE_INSTANCE_DATA: usize = 1542;
 const MAIN_CLICK_GUARD_MS: u128 = 400;
 const CONFIRM_WINDOW_MS: u32 = 3000;
@@ -167,7 +168,13 @@ impl App {
             settings: self.core.settings.clone(),
             autostart: self.autostart,
         };
+        self.animate(&model);
         self.frame = self.ui.layout(&self.gfx, &model, env!("CARGO_PKG_VERSION"));
+        if self.ui.anim.moving() {
+            unsafe {
+                SetTimer(Some(self.main), TIMER_ANIM, 16, None);
+            }
+        }
         if self.frame.height.ceil() != self.height {
             self.height = self.frame.height.ceil();
             if self.visible {
@@ -179,6 +186,41 @@ impl App {
         self.update_tips();
         unsafe {
             let _ = InvalidateRect(Some(self.main), None, false);
+        }
+    }
+
+    /// Moves the transitions towards the state; while hidden everything jumps to its end.
+    /// The rail only animates jumps of a pixel or more (phase changes, resets): the
+    /// per-second creep is far below a pixel and would keep the window repainting.
+    fn animate(&mut self, model: &Model) {
+        let anim = &mut self.ui.anim;
+        anim.now = std::time::Instant::now();
+        let s = &model.settings;
+        let switches = [
+            s.auto_start_next_focus_after_break,
+            s.overtime_tracking_enabled,
+            s.notifications_enabled,
+            model.autostart,
+        ];
+        let chevron = if self.ui.presets_open { 1.0 } else { 0.0 };
+        let rail = view::progress(&model.snapshot);
+        if !self.visible {
+            for (t, on) in anim.switches.iter_mut().zip(switches) {
+                t.snap(if on { 1.0 } else { 0.0 });
+            }
+            anim.chevron.snap(chevron);
+            anim.rail.snap(rail);
+            return;
+        }
+        for (t, on) in anim.switches.iter_mut().zip(switches) {
+            t.set(if on { 1.0 } else { 0.0 }, anim.now);
+        }
+        anim.chevron.set(chevron, anim.now);
+        let shown = anim.rail.value(anim.now);
+        if ((rail - shown) * (ui::WIDTH - 66.0)).abs() >= 1.0 {
+            anim.rail.set(rail, anim.now);
+        } else if !anim.rail.moving(anim.now) {
+            anim.rail.snap(rail);
         }
     }
 
@@ -1166,6 +1208,12 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_EDIT_KEY => done(with_app(|a| {
             a.edit_key(wp.0 as u16, (lp.0 & 0xff) as usize, (lp.0 >> 8) & 1 == 1)
+        })),
+        WM_TIMER if wp.0 == TIMER_ANIM => done(with_app(|a| {
+            a.refresh();
+            if !a.ui.anim.moving() {
+                let _ = KillTimer(Some(a.main), TIMER_ANIM);
+            }
         })),
         WM_TIMER if wp.0 == TIMER_DISARM => done(with_app(|a| {
             let _ = KillTimer(Some(a.main), TIMER_DISARM);
