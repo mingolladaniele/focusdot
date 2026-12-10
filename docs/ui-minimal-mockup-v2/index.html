@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>focusdot UI minimale v2</title>
+<style>
+:root {
+  /* Page around the mockups */
+  --page: #0a0b0c; --page-text: #c9ccd0; --page-head: #eceff2; --page-dim: #8f9296;
+  /* v2 design tokens */
+  --mica: #1a1b1e;
+  --layer: rgba(255, 255, 255, .035);
+  --layer-hover: rgba(255, 255, 255, .06);
+  --fill-btn: rgba(255, 255, 255, .09);
+  --fill-btn-hover: rgba(255, 255, 255, .13);
+  --hair: rgba(255, 255, 255, .055);
+  --t1: rgba(255, 255, 255, .92);
+  --t2: rgba(255, 255, 255, .60);
+  --t3: rgba(255, 255, 255, .40);
+  --green: #58b473; --on-green: #0b1a10; --red: #d67b7a;
+  --r-s: 8px; --r-m: 12px; --r-pill: 999px;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--page-text); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 24px 16px 48px; }
+.intro { max-width: 1380px; margin: 0 auto 32px; }
+.intro h1 { font-size: 22px; font-weight: 600; color: var(--page-head); margin-bottom: 8px; }
+.intro h2 { font-size: 16px; font-weight: 600; color: var(--page-head); margin: 16px 0 6px; }
+.intro p, .intro li { margin-bottom: 4px; max-width: 900px; }
+.intro ul { padding-left: 18px; }
+section { max-width: 1380px; margin: 0 auto 56px; }
+section > h2 { font-size: 17px; font-weight: 600; color: var(--page-head); margin-bottom: 12px; }
+.pair { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+.col { width: 434px; }
+.cap { font-size: 13px; color: var(--page-dim); margin-bottom: 6px; }
+.col img { width: 434px; display: block; }
+ul.why { margin: 16px 0 0; padding-left: 18px; max-width: 900px; }
+ul.why li { margin-bottom: 4px; }
+
+body.one { padding: 8px; }
+body.one .intro { display: none; }
+body.one section { margin: 0; width: 434px; }
+body.one .pair { flex-direction: column; gap: 16px; }
+body.one ul.why { font-size: 14px; }
+
+/* ---------- v2 window ---------- */
+.win { width: 434px; background: #000; padding: 0 7px 7px; }
+.w { background: var(--mica); width: 420px; color: var(--t1); font: 400 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .003em; }
+.win .tb { height: 32px; margin: 0 -7px; padding: 0 0 0 19px; background: var(--mica); display: flex; align-items: center; color: var(--t3); font-size: 12px; }
+.win .tb .dot { width: 14px; height: 14px; border-radius: 50%; background: #fff; margin-right: 10px; }
+.win .tb .caps { margin-left: auto; display: flex; }
+.win .tb .caps span { width: 46px; height: 32px; display: grid; place-items: center; }
+.win .tb svg { width: 10px; height: 10px; fill: none; stroke: var(--t2); stroke-width: 1; }
+.win .tb .off svg { stroke: rgba(255, 255, 255, .22); }
+.body { padding: 16px 24px 28px; position: relative; }
+.ico { width: 16px; height: 16px; fill: none; stroke: var(--t2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ib { width: 32px; height: 32px; border-radius: var(--r-s); display: grid; place-items: center; }
+.ib.hot { background: var(--layer-hover); }
+.ib.hot .ico { stroke: var(--t1); }
+.gear { position: absolute; right: 12px; top: 8px; }
+
+.label { text-align: center; font-size: 13px; color: var(--t2); letter-spacing: .01em; height: 20px; }
+.digits { font: 300 64px/72px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: center; color: var(--t1); }
+.hero { font: 300 36px/44px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; text-align: center; color: var(--t1); }
+.sub { text-align: center; font-size: 13px; color: var(--t3); margin-top: 4px; letter-spacing: .01em; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 24px; }
+.btn { height: 36px; line-height: 36px; padding: 0 24px; min-width: 168px; border-radius: var(--r-pill); background: var(--fill-btn); color: var(--t1); font-weight: 500; text-align: center; letter-spacing: .005em; }
+.btn.hot { background: var(--fill-btn-hover); }
+.btn.dis { opacity: .45; }
+.tbtn { height: 32px; line-height: 32px; padding: 0 16px; border-radius: var(--r-pill); color: var(--t2); font-size: 13px; font-weight: 500; }
+.chips { display: flex; justify-content: center; gap: 4px; margin-top: 16px; flex-wrap: wrap; }
+.chip { height: 30px; line-height: 30px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; color: var(--t2); }
+.chip b { font-weight: 400; color: var(--t3); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--layer-hover); color: var(--t1); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 32px; }
+.stats div { text-align: center; }
+.stats .v { font: 400 15px/20px "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: var(--t1); letter-spacing: -.005em; }
+.stats .l { font-size: 12px; line-height: 16px; color: var(--t3); margin-top: 2px; letter-spacing: .01em; }
+
+/* settings */
+.sbody { padding: 8px 16px 24px; }
+.head { display: flex; align-items: center; height: 40px; margin-bottom: 12px; }
+.head .t { font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; margin-left: 8px; }
+.head .cd { margin-left: auto; margin-right: 8px; font-size: 13px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.group { background: var(--layer); border-radius: var(--r-m); margin-bottom: 8px; }
+.row { display: flex; align-items: center; min-height: 52px; padding: 12px 16px; position: relative; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--hair); }
+.row .txt { flex: 1; }
+.row .hint { font-size: 12px; line-height: 16px; color: var(--t3); margin-top: 2px; }
+.row.hot { background: var(--layer); border-radius: var(--r-m); }
+.sw { width: 40px; height: 20px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .5); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .75); top: 3px; left: 3px; }
+.sw.on { background: var(--green); border-color: var(--green); }
+.sw.on::after { width: 14px; height: 14px; top: 2px; left: 22px; background: var(--on-green); }
+.danger { color: var(--red); background: rgba(214, 123, 122, .14); }
+.sect { font-size: 13px; font-weight: 600; color: var(--t2); margin: 20px 16px 8px; letter-spacing: .01em; }
+.prow { display: flex; align-items: center; min-height: 56px; padding: 10px 8px 10px 16px; position: relative; }
+.prow + .prow::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--hair); }
+.prow .txt { flex: 1; }
+.prow .d { font-size: 12px; line-height: 16px; color: var(--t3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.prow .ib .ico { stroke: var(--t3); }
+.prow.hot .ib .ico { stroke: var(--t2); }
+.form { padding: 16px; }
+.form .title { font-size: 13px; font-weight: 600; color: var(--t2); margin-bottom: 12px; }
+.form .lab { font-size: 12px; line-height: 16px; color: var(--t3); margin-bottom: 6px; }
+.form .in { height: 36px; border-radius: var(--r-s); background: rgba(255, 255, 255, .05); padding: 0 12px; line-height: 36px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.form .in.f { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); background: rgba(0, 0, 0, .18); }
+.form .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.form .acts { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 4px; }
+.form .acts .btn { min-width: 0; padding: 0 20px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 18L9 12L15 6"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9L12 15L18 9"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l4 4"/></symbol>
+  <symbol id="bin" viewBox="0 0 24 24"><path d="M4 6.5h16"/><path d="M6.5 6.5v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-12"/><path d="M9.5 6.5V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></symbol>
+  <symbol id="cmin" viewBox="0 0 10 10"><path d="M0 5.5h10"/></symbol>
+  <symbol id="cmax" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5"/></symbol>
+  <symbol id="cclose" viewBox="0 0 10 10"><path d="M.5 .5l9 9M9.5 .5l-9 9"/></symbol>
+</svg>
+
+<template id="tb"><div class="tb"><span class="dot"></span>focusdot<span class="caps"><span><svg><use href="#cmin"/></svg></span><span class="off"><svg><use href="#cmax"/></svg></span><span><svg><use href="#cclose"/></svg></span></span></div></template>
+<template id="stats0"><div class="stats"><div><div class="v">0m</div><div class="l">Today</div></div><div><div class="v">0h 0m</div><div class="l">Week</div></div><div><div class="v">0h 0m</div><div class="l">Month</div></div><div><div class="v">0d</div><div class="l">Streak</div></div></div></template>
+<template id="toggles"><div class="group">
+  <div class="row"><div class="txt">Auto-start next focus after break</div><div class="sw"></div></div>
+  <div class="row"><div class="txt">Overtime tracking<div class="hint">Keep counting after 0:00 until you press Finish focus.</div></div><div class="sw on"></div></div>
+  <div class="row"><div class="txt">Notifications</div><div class="sw"></div></div>
+  <div class="row"><div class="txt">Launch on Windows startup</div><div class="sw"></div></div>
+</div></template>
+
+<div class="intro">
+  <h1>focusdot, UI minimale v2: più morbida, stessa sostanza</h1>
+  <p>Tre colonne per ogni schermata: l'app attuale (screenshot reale), la v1 (riduzione approvata come direzione) e la v2. La v2 tiene funzioni e tagli della v1 e lavora solo sul linguaggio visivo: angoli, tipografia, ritmo, superfici, bottoni.</p>
+  <p>Passaggio di design fatto con Opus 5.5 (Fable 5.2 non disponibile senza crediti, scelta di Daniele) applicando le skill pbakaus/impeccable (distill, quieter, typeset, polish, craft-floor) e anthropics/skills frontend-design.</p>
+  <h2>Design system v2 (per l'implementazione in Direct2D)</h2>
+  <ul>
+    <li>Fondo: Mica di Windows 11 (DWMWA_SYSTEMBACKDROP_TYPE = 2), simulato qui con #1a1b1e; la barra del titolo è dello stesso materiale, senza fascia grigia separata.</li>
+    <li>Superfici: solo bianco a bassa opacità sopra la Mica. Gruppo 3.5%, hover 6%, bottone 9% (hover 13%), campo 5%. Nessun bordo; i divisori sono righe di 1 px al 5.5%, rientrate di 16 px.</li>
+    <li>Testo in tre livelli di bianco: 92% primario, 60% secondario, 40% terziario. Colore solo dove ha un significato: verde #58b473 per gli interruttori accesi, rosso #d67b7a per la conferma di cancellazione.</li>
+    <li>Angoli: 8 px per campi e bottoni icona, 12 px per i gruppi, pillola per bottoni e chip. Nessun altro raggio.</li>
+    <li>Spazi: scala 4 / 8 / 12 / 16 / 24 / 32. Gruppi stretti, separazioni larghe.</li>
+    <li>Tipografia: Segoe UI Variable. Display Light 64 px per le cifre del break e del riposo, Display Light 36 px per la fase in focus, Display Semibold 20 px per il titolo Settings, Text 14 px per le righe, Text 13 px per etichette e bottoni secondari, Text 12 px per i dettagli. Cifre sempre tabulari; tracking -0.02 em sui grandi, +0.01 em sui piccoli.</li>
+    <li>Icone: tratto 1.5 su 24 (1 px a 16 px), estremità tonde, al 60% (40% nelle righe dei preset finché non ci passi sopra). Anche i comandi della barra del titolo sono a tratto da 1 px.</li>
+  </ul>
+</div>
+
+<section id="tray">
+  <h2>Tray</h2>
+  <div class="pair"><div class="col"><div class="cap">Attuale, v1 e v2 (identici)</div><img src="../img/tray-icons-glance.png" alt="Icone del tray"></div></div>
+  <ul class="why"><li>Invariato: l'anello sottile allineato a Glance (commit f25bc1b) è già il linguaggio che la v2 riprende nella finestra.</li></ul>
+</section>
+
+<section id="idle">
+  <h2>Timer, a riposo</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-01-idle.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-idle.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="body">
+        <div class="ib gear"><svg class="ico"><use href="#gear"/></svg></div>
+        <div class="label"></div>
+        <div class="digits">25:00</div>
+        <div class="actions"><div class="btn">Start Pomodoro</div></div>
+        <div class="chips"><span class="chip on">Pomodoro<b>25/5</b></span><span class="chip">Deep<b>50/10</b></span><span class="chip">T<b>1/1</b></span></div>
+        <div data-stats></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Finestra su Mica, titolo che si fonde con il contenuto: sparisce la fascia grigia in alto, la finestra sembra un oggetto solo.</li>
+    <li>Cifre in Display Light 64 px con tracking stretto: lo stesso numero, ma con un tratto sottile che non urla (la v1 usava Semibold 56).</li>
+    <li>Bottone principale a pillola, alto 36, bianco al 9%: morbido e riconoscibile senza colore pieno.</li>
+    <li>Chip a pillola da 30 px, testo 13 px; quello di avvio rapido ha il fondo al 6%, gli altri solo testo.</li>
+    <li>Statistiche 32 px più in basso, valori 15 px regolari e etichette al 40%: si leggono, non competono.</li>
+  </ul>
+</section>
+
+<section id="focus">
+  <h2>Timer, in focus</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-02-focus.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-focus.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="body">
+        <div class="ib gear"><svg class="ico"><use href="#gear"/></svg></div>
+        <div style="height:36px"></div>
+        <div class="hero">Focus</div>
+        <div class="sub">Pomodoro</div>
+        <div class="actions" style="margin-top:28px"><div class="btn">Pause</div><div class="tbtn">Stop</div></div>
+        <div data-stats></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Ancora nessun tempo a vista. "Focus" in Display Light 36 px, con molto spazio sopra: lo stato si legge in un attimo e non c'è niente da controllare.</li>
+    <li>Sotto, il nome del preset al 40%: dice cosa sta girando senza dire quanto manca. Per i preset a più cicli resta "Focus · 1 of 2" come oggi.</li>
+    <li>Stop diventa un bottone di testo a pillola, 13 px al 60%, subito sotto Pause: azione secondaria chiara ma quieta.</li>
+  </ul>
+</section>
+
+<section id="paused">
+  <h2>Timer, in pausa</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-02b-paused.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-paused.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="body">
+        <div class="ib gear"><svg class="ico"><use href="#gear"/></svg></div>
+        <div style="height:36px"></div>
+        <div class="hero" style="color:var(--t2)">Paused</div>
+        <div class="sub">Pomodoro</div>
+        <div class="actions" style="margin-top:28px"><div class="btn">Resume</div><div class="tbtn">Stop</div></div>
+        <div data-stats></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>"Focus (paused)" diventa "Paused" in grigio al 60%: una parola sola, e il tono più spento dice che il lavoro è fermo. Aggiustamento della v1 per avere un titolo corto e pulito.</li>
+  </ul>
+</section>
+
+<section id="overtime">
+  <h2>Timer, overtime</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-03-overtime.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-overtime.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="body">
+        <div class="ib gear"><svg class="ico"><use href="#gear"/></svg></div>
+        <div style="height:36px"></div>
+        <div class="hero">Overtime</div>
+        <div class="sub">Pomodoro</div>
+        <div class="actions" style="margin-top:28px"><div class="btn">Finish focus</div></div>
+        <div data-stats></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Stessa composizione del focus, cambiano solo la parola e il bottone: l'overtime è lavoro, quindi nessun contatore che sale.</li>
+  </ul>
+</section>
+
+<section id="break">
+  <h2>Timer, pausa breve (break)</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-04-break.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-break.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="body">
+        <div class="ib gear"><svg class="ico"><use href="#gear"/></svg></div>
+        <div class="label">Break</div>
+        <div class="digits">00:59</div>
+        <div class="actions"><div class="btn">End break</div></div>
+        <div class="stats"><div><div class="v">2m</div><div class="l">Today</div></div><div><div class="v">0h 2m</div><div class="l">Week</div></div><div><div class="v">0h 2m</div><div class="l">Month</div></div><div><div class="v">1d</div><div class="l">Streak</div></div></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Il break tiene il conto alla rovescia, con le stesse cifre Light del riposo; l'etichetta "Break" è 13 px al 60% sopra le cifre, allineata alla griglia del riposo.</li>
+  </ul>
+</section>
+
+<section id="settings">
+  <h2>Impostazioni</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-05-settings.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-settings.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="sbody">
+        <div class="head"><div class="ib"><svg class="ico"><use href="#back"/></svg></div><span class="t">Settings</span></div>
+        <div data-toggles></div>
+        <div class="group"><div class="row"><div class="txt">Reset focus history</div><span class="tbtn">Reset</span></div></div>
+        <div class="group"><div class="row"><div class="txt">Presets</div><svg class="ico"><use href="#chev"/></svg></div></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Tornano i gruppi, ma come superfici morbide (bianco al 3.5%, angoli 12, nessun bordo), come nelle Impostazioni di Windows 11: la v1 con le sole linee risultava rigida, così le righe respirano e i gruppi si capiscono senza riquadri.</li>
+    <li>Titolo "Settings" in Display Semibold 20 px: l'unico titolo della pagina ha un peso chiaro, il resto è testo 14 px.</li>
+    <li>Interruttori in stile Windows 11: spenti con contorno sottile e pallino chiaro, accesi verdi pieni. Il verde resta l'unico colore della pagina.</li>
+    <li>"Reset" è un bottone di testo a pillola al 60%; restano tolti la riga di spiegazione del reset e il piè di pagina con la versione.</li>
+  </ul>
+</section>
+
+<section id="settings-running">
+  <h2>Impostazioni durante focus e break</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale (timer 24:58 in alto a destra)</div><img src="img/now-05b-settings-running.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-settings-running.png" alt=""></div>
+    <div class="col"><div class="cap">v2, durante un focus</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="sbody" style="padding-bottom:8px">
+        <div class="head" style="margin-bottom:0"><div class="ib"><svg class="ico"><use href="#back"/></svg></div><span class="t">Settings</span></div>
+      </div></div></div>
+      <div class="cap" style="margin-top:16px">v2, durante un break</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="sbody" style="padding-bottom:8px">
+        <div class="head" style="margin-bottom:0"><div class="ib"><svg class="ico"><use href="#back"/></svg></div><span class="t">Settings</span><span class="cd">Break · 00:45</span></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>In focus l'intestazione è solo "Settings". Nel break il tempo resta, 13 px al 60%, preceduto da "Break" perché un numero da solo in un angolo non dice di cosa è.</li>
+  </ul>
+</section>
+
+<section id="reset">
+  <h2>Reset, conferma</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-06-reset-armed.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-reset.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="sbody">
+        <div class="head"><div class="ib"><svg class="ico"><use href="#back"/></svg></div><span class="t">Settings</span></div>
+        <div data-toggles></div>
+        <div class="group"><div class="row"><div class="txt">Reset focus history</div><span class="tbtn danger">Delete all history?</span></div></div>
+        <div class="group"><div class="row"><div class="txt">Presets</div><svg class="ico"><use href="#chev"/></svg></div></div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>La conferma usa la stessa pillola del bottone di testo, in rosso con fondo rosso al 14%: stessa forma, cambia solo il colore, quindi si capisce che è lo stesso comando in stato di allarme.</li>
+  </ul>
+</section>
+
+<section id="presets">
+  <h2>Preset aperti e modifica</h2>
+  <div class="pair">
+    <div class="col"><div class="cap">Attuale</div><img src="img/now-08-preset-edit.png" alt=""></div>
+    <div class="col"><div class="cap">v1</div><img src="img/v1-presets.png" alt=""></div>
+    <div class="col"><div class="cap">v2</div>
+      <div class="win"><div data-tb></div><div class="w"><div class="sbody">
+        <div class="group">
+          <div class="row"><div class="txt">Presets</div><svg class="ico" style="transform:rotate(180deg)"><use href="#chev"/></svg></div>
+          <div class="prow hot"><div class="txt">Pomodoro<div class="d">25m focus · 5m break</div></div><div class="ib"><svg class="ico"><use href="#edit"/></svg></div><div class="ib"><svg class="ico"><use href="#bin"/></svg></div></div>
+          <div class="prow"><div class="txt">Deep<div class="d">50m focus · 10m break · 2 cycles</div></div><div class="ib"><svg class="ico"><use href="#edit"/></svg></div><div class="ib"><svg class="ico"><use href="#bin"/></svg></div></div>
+          <div class="prow"><div class="txt">T<div class="d">1m focus · 1m break</div></div><div class="ib"><svg class="ico"><use href="#edit"/></svg></div><div class="ib"><svg class="ico"><use href="#bin"/></svg></div></div>
+          <div class="form">
+            <div class="title">Edit Pomodoro</div>
+            <div class="lab">Name</div><div class="in f">Pomodoro</div>
+            <div class="three"><div><div class="lab">Focus (min)</div><div class="in">25</div></div><div><div class="lab">Break (min)</div><div class="in">5</div></div><div><div class="lab">Cycles</div><div class="in">1</div></div></div>
+            <div class="acts"><span class="tbtn">Cancel</span><span class="btn">Save</span></div>
+          </div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Elenco e modulo stanno nello stesso gruppo morbido del titolo "Presets": si apre come una sezione, non come una scheda dentro un'altra.</li>
+    <li>Campi senza bordo, fondo al 5%, angoli 8, alti 36; quello attivo ha un contorno chiaro sottile invece del verde.</li>
+    <li>Cancel come bottone di testo a sinistra di Save (pillola): ordine di Windows, azione principale in fondo a destra. Nell'ordine del tab Save resta prima di Cancel come oggi.</li>
+    <li>Matita e cestino al 40%, al 60% sulla riga sotto il mouse; il cestino diventa rosso solo al passaggio diretto, come nella v1.</li>
+  </ul>
+</section>
+
+<script>
+const tb = document.getElementById("tb").innerHTML;
+const st = document.getElementById("stats0").innerHTML;
+const tg = document.getElementById("toggles").innerHTML;
+document.querySelectorAll("[data-tb]").forEach(e => e.outerHTML = tb);
+document.querySelectorAll("[data-stats]").forEach(e => e.outerHTML = st);
+document.querySelectorAll("[data-toggles]").forEach(e => e.outerHTML = tg);
+const only = new URLSearchParams(location.search).get("only");
+if (only) {
+  document.body.classList.add("one");
+  document.querySelectorAll("section").forEach(s => { if (s.id !== only) s.remove(); });
+}
+</script>
+</body>
+</html>
