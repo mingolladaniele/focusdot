@@ -1,5 +1,6 @@
-//! Windows shell of focusdot: the hidden tray and single-instance windows, the main window
-//! drawn with Direct2D, native EDIT controls for the preset form, toasts and the tray menu.
+//! Windows shell of focusdot: the hidden tray and single-instance windows, the tray popup
+//! (prototype P, Glance style: acrylic, opens on hover or click) drawn with Direct2D, hidden
+//! EDIT controls that hold the preset form text, toasts and the tray menu.
 
 mod gfx;
 mod sys;
@@ -9,51 +10,53 @@ use std::cell::RefCell;
 use std::time::{Instant, SystemTime};
 
 use windows::core::{w, PCSTR, PCWSTR};
-use windows::Win32::Foundation::{
-    COLORREF, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, RECT, WPARAM,
-};
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::D2D_SIZE_U;
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::Graphics::Dwm::{
+    DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_TRANSIENTWINDOW,
+    DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, EndPaint, InvalidateRect, ScreenToClient,
-    SetBkColor, SetTextColor, CLEARTYPE_QUALITY, DEFAULT_CHARSET, FF_DONTCARE, FW_NORMAL, HBRUSH,
-    HDC, HFONT, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, PAINTSTRUCT,
+    BeginPaint, CreateFontW, DeleteObject, EndPaint, InvalidateRect, ScreenToClient, CLEARTYPE_QUALITY,
+    CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, FF_DONTCARE, FW_NORMAL, HBRUSH, HFONT, OUT_DEFAULT_PRECIS,
+    PAINTSTRUCT,
 };
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Controls::{
-    EM_SETCUEBANNER, EM_SETSEL, TTTOOLINFOW, TOOLTIPS_CLASSW, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_DELTOOLW,
-    TTM_SETMAXTIPWIDTH, TTS_ALWAYSTIP, TTS_NOPREFIX,
+    EM_GETSEL, EM_SETSEL, MARGINS, TTTOOLINFOW, TOOLTIPS_CLASSW, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_DELTOOLW, TTM_SETMAXTIPWIDTH,
+    TTS_ALWAYSTIP, TTS_NOPREFIX,
 };
-use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SetCapture, SetFocus, GetFocus, TrackMouseEvent, TME_LEAVE,
+    GetFocus, GetKeyState, ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, TME_LEAVE,
     TRACKMOUSEEVENT, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::Shell::{
-    DefSubclassProc, SetWindowSubclass, Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP,
-    NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_SELECT, NOTIFYICONDATAW,
-    NOTIFYICON_VERSION_4,
+    DefSubclassProc, SetWindowSubclass, Shell_NotifyIconGetRect, Shell_NotifyIconW, NIF_ICON,
+    NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_SELECT,
+    NOTIFYICONDATAW, NOTIFYICONIDENTIFIER, NOTIFYICON_VERSION_4,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
     DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW, GetClientRect,
-    GetMessageW, GetWindowTextLengthW, GetWindowTextW, KillTimer, LoadCursorW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SendMessageW, SetCursor,
+    GetMessageW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, KillTimer, LoadCursorW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SendMessageW, SetCursor,
     SetForegroundWindow, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenuEx,
     TranslateMessage, ASFW_ANY, CW_USEDEFAULT, ES_AUTOHSCROLL, HICON, HMENU,
-    HWND_TOP, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG,
-    SC_MINIMIZE, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW,
-    TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_TOPALIGN,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND,
-    WM_CONTEXTMENU, WM_COPYDATA, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION,
-    WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NULL,
-    WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETICON, WM_SETTINGCHANGE, WM_SIZE,
-    WM_SYSCOMMAND, WM_TIMER, SC_MAXIMIZE, SIZE_MAXIMIZED, WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MINIMIZEBOX,
-    WS_OVERLAPPED, WS_POPUP, WS_SYSMENU, WS_TABSTOP, HTCLIENT,
+    HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG,
+    SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_TOPALIGN, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLEAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_COPYDATA,
+    WM_CUT, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NULL, WM_PAINT, WM_PASTE, WM_SETCURSOR,
+    WM_SETFOCUS, WM_SETFONT, WM_TIMER, WM_UNDO, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_OVERLAPPED, WS_POPUP, WS_TABSTOP,
 };
 
 use focusdot::core::{data_dir, Core, WallClock};
@@ -61,8 +64,7 @@ use focusdot::layout::{anchor_bottom_right, clamp_content_height, popup_anchor};
 use focusdot::presets::Preset;
 use focusdot::timer::TimerSnapshot;
 use focusdot::tray_model::{
-    menu_model, render_icon, tray_icon_size, tray_look, tray_tooltip, window_title_icon, Node,
-    TrayLook,
+    menu_model, render_icon, tray_icon_size, tray_look, tray_tooltip, Node, TrayLook,
 };
 use focusdot::view::{self, Command};
 
@@ -75,31 +77,31 @@ const WM_TRAY: u32 = WM_APP + 1;
 const WM_EDIT_KEY: u32 = WM_APP + 2;
 /// Re-layout and repaint later (posted from places that cannot borrow the app).
 const WM_REFRESH: u32 = WM_APP + 3;
-/// Show the window on the timer view without changing the view (second launch).
+/// Show the popup pinned (second launch).
 const WM_SHOW_MAIN: u32 = WM_APP + 4;
 const WM_REFIT: u32 = WM_APP + 5;
 const TRAY_ID: u32 = 1;
 const TIMER_TICK: usize = 1;
 const TIMER_DISARM: usize = 2;
 const TIMER_ANIM: usize = 3;
+const TIMER_HOVER: usize = 4;
+const TIMER_LEAVE: usize = 5;
+/// Glance: the popup opens after the cursor rests 400 ms on the icon and closes 300 ms after
+/// it leaves both the icon and the popup.
+const HOVER_OPEN_MS: u32 = 400;
+const HOVER_CLOSE_MS: u64 = 300;
+const POPUP_MARGIN: f64 = 12.0;
+const NIN_KEYSELECT: u32 = NIN_SELECT + 1;
+const NIN_POPUPCLOSE: u32 = NIN_SELECT + 7;
 const SINGLE_INSTANCE_DATA: usize = 1542;
 const MAIN_CLICK_GUARD_MS: u128 = 400;
 const CONFIRM_WINDOW_MS: u32 = 3000;
 const WHEEL_STEP: f32 = 100.0;
 const SCROLLBAR_W: f32 = 8.0;
-const MAIN_STYLE: WINDOW_STYLE = WINDOW_STYLE(
-    WS_OVERLAPPED.0 | WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_CLIPCHILDREN.0,
-);
-
-fn colorref(c: gfx::Color) -> COLORREF {
-    let b = |v: f32| (v * 255.0).round() as u32;
-    COLORREF(b(c[0]) | (b(c[1]) << 8) | (b(c[2]) << 16))
-}
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-    static BRUSHES: std::cell::Cell<(isize, isize)> = const { std::cell::Cell::new((0, 0)) };
 }
 
 fn with_app<T>(f: impl FnOnce(&mut App) -> T) -> Option<T> {
@@ -136,7 +138,21 @@ struct App {
     last_main_click: Option<Instant>,
     viewport: f32,
     drag: Option<(f32, f32)>,
-    height: f32,
+    size: (f32, f32),
+    pinned: bool,
+    hover_pending: bool,
+    hover_block: bool,
+    hidden_at: u64,
+    outside_since: Option<u64>,
+}
+
+fn tick_ms() -> u64 {
+    unsafe { GetTickCount64() }
+}
+
+fn cursor_in(r: Option<RECT>) -> bool {
+    let (x, y) = sys::cursor();
+    r.is_some_and(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
 }
 
 impl App {
@@ -167,6 +183,10 @@ impl App {
             stats: self.core.stats(chrono::Utc::now()),
             settings: self.core.settings.clone(),
             autostart: self.autostart,
+            fields: [0, 1, 2, 3].map(|i| ui::FieldView {
+                text: self.field_text(i),
+                sel: self.field_sel(i),
+            }),
         };
         self.animate(&model);
         self.frame = self.ui.layout(&self.gfx, &model, env!("CARGO_PKG_VERSION"));
@@ -175,10 +195,11 @@ impl App {
                 SetTimer(Some(self.main), TIMER_ANIM, 16, None);
             }
         }
-        if self.frame.height.ceil() != self.height {
-            self.height = self.frame.height.ceil();
+        let size = (self.frame.width, self.frame.height.ceil());
+        if size != self.size {
+            self.size = size;
             if self.visible {
-                self.fit(None);
+                self.fit(false);
             }
         }
         self.clamp_scroll();
@@ -189,9 +210,7 @@ impl App {
         }
     }
 
-    /// Moves the transitions towards the state; while hidden everything jumps to its end.
-    /// The rail only animates jumps of a pixel or more (phase changes, resets): the
-    /// per-second creep is far below a pixel and would keep the window repainting.
+    /// Moves the switch thumbs towards the state; while hidden they jump to the end.
     fn animate(&mut self, model: &Model) {
         let anim = &mut self.ui.anim;
         anim.now = std::time::Instant::now();
@@ -202,68 +221,48 @@ impl App {
             s.notifications_enabled,
             model.autostart,
         ];
-        let chevron = if self.ui.presets_open { 1.0 } else { 0.0 };
-        let rail = view::progress(&model.snapshot);
-        if !self.visible {
-            for (t, on) in anim.switches.iter_mut().zip(switches) {
-                t.snap(if on { 1.0 } else { 0.0 });
-            }
-            anim.chevron.snap(chevron);
-            anim.rail.snap(rail);
-            return;
-        }
         for (t, on) in anim.switches.iter_mut().zip(switches) {
-            t.set(if on { 1.0 } else { 0.0 }, anim.now);
-        }
-        anim.chevron.set(chevron, anim.now);
-        let shown = anim.rail.value(anim.now);
-        if ((rail - shown) * (ui::WIDTH - 66.0)).abs() >= 1.0 {
-            anim.rail.set(rail, anim.now);
-        } else if !anim.rail.moving(anim.now) {
-            anim.rail.snap(rail);
+            let v = if on { 1.0 } else { 0.0 };
+            if self.visible {
+                t.set(v, anim.now);
+            } else {
+                t.snap(v);
+            }
         }
     }
 
     fn clamp_scroll(&mut self) {
-        let max = (self.height - self.viewport).max(0.0);
+        let max = (self.size.1 - self.viewport).max(0.0);
         self.ui.scroll = self.ui.scroll.clamp(0.0, max);
     }
 
-    /// Sizes the window to its content (at most 640 px and 80% of the usable height) and puts
-    /// it in the bottom-right corner of the monitor under the cursor.
-    fn fit(&mut self, show: Option<()>) {
-        let screen = sys::screen_under_cursor();
+    /// Sizes the popup to its content (at most 640 px and 80% of the usable height) and puts
+    /// it 12 px from the bottom-right corner of the usable area of the monitor that holds the
+    /// tray icon, above the tray as Glance does.
+    fn fit(&mut self, show: bool) {
+        let screen = match self.icon_rect() {
+            Some(r) => sys::screen_at(((r.left + r.right) / 2, (r.top + r.bottom) / 2)),
+            None => sys::screen_under_cursor(),
+        };
         let scale = screen.scale;
         let h = clamp_content_height(
-            f64::from(self.height),
+            f64::from(self.size.1),
             Some(f64::from(screen.usable.height()) / scale),
         );
         self.viewport = h as f32;
-        let dpi = (scale * 96.0).round() as u32;
-        let mut rc = RECT {
-            left: 0,
-            top: 0,
-            right: (f64::from(ui::WIDTH) * scale).round() as i32,
-            bottom: (h * scale).round() as i32,
-        };
-        unsafe {
-            let _ = AdjustWindowRectExForDpi(&mut rc, MAIN_STYLE, false, WINDOW_EX_STYLE(0), dpi);
-        }
-        let (w, hh) = (rc.right - rc.left, rc.bottom - rc.top);
-        let (x, y) = anchor_bottom_right(screen.usable, w, hh);
+        let w = (f64::from(self.size.0) * scale).round() as i32;
+        let hh = (h * scale).round() as i32;
+        let margin = (POPUP_MARGIN * scale).round() as i32;
+        let (x, y) = anchor_bottom_right(screen.usable, w, hh, margin);
         unsafe {
             let _ = SetWindowPos(
                 self.main,
-                if show.is_some() { Some(HWND_TOP) } else { None },
+                Some(HWND_TOPMOST),
                 x,
                 y,
                 w,
                 hh,
-                if show.is_some() {
-                    Default::default()
-                } else {
-                    SWP_NOZORDER | SWP_NOACTIVATE
-                },
+                if show { SWP_SHOWWINDOW } else { SWP_NOACTIVATE },
             );
             let real = GetDpiForWindow(self.main);
             if real != 0 && real != self.dpi {
@@ -272,6 +271,83 @@ impl App {
         }
         self.clamp_scroll();
         self.place_edits();
+    }
+
+    fn icon_rect(&self) -> Option<RECT> {
+        let id = NOTIFYICONIDENTIFIER {
+            cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd: self.tray,
+            uID: TRAY_ID,
+            ..Default::default()
+        };
+        unsafe { Shell_NotifyIconGetRect(&id).ok() }
+    }
+
+    fn over_icon(&self) -> bool {
+        cursor_in(self.icon_rect())
+    }
+
+    fn over_panel(&self) -> bool {
+        let mut r = RECT::default();
+        self.visible && unsafe { GetWindowRect(self.main, &mut r).is_ok() } && cursor_in(Some(r))
+    }
+
+    /// Runs every 100 ms while the popup is open from a hover (or while the cursor is still
+    /// on the icon after a close): closes it 300 ms after the cursor left icon and popup.
+    fn hover_tick(&mut self) {
+        if !self.visible {
+            if !self.over_icon() {
+                self.hover_block = false;
+                unsafe {
+                    let _ = KillTimer(Some(self.main), TIMER_LEAVE);
+                }
+            }
+            return;
+        }
+        if self.pinned || self.over_icon() || self.over_panel() {
+            self.outside_since = None;
+            return;
+        }
+        let now = tick_ms();
+        let since = *self.outside_since.get_or_insert(now);
+        if now - since >= HOVER_CLOSE_MS {
+            self.hide();
+        }
+    }
+
+    fn pin(&mut self) {
+        if self.visible && !self.pinned {
+            self.pinned = true;
+            unsafe {
+                let _ = KillTimer(Some(self.main), TIMER_LEAVE);
+                let _ = SetForegroundWindow(self.main);
+            }
+        }
+    }
+
+    /// Left click on the icon: pins a hover popup, closes a pinned one, opens a pinned one
+    /// (unless it just closed because this same click took the focus away from it).
+    fn tray_click(&mut self) {
+        self.hover_pending = false;
+        unsafe {
+            let _ = KillTimer(Some(self.main), TIMER_HOVER);
+        }
+        if self.visible && !self.pinned {
+            self.pin();
+        } else if self.visible {
+            self.hide();
+        } else if tick_ms().saturating_sub(self.hidden_at) > 400 {
+            self.show(View::Popup, true);
+        }
+    }
+
+    fn tray_hover(&mut self) {
+        if !self.visible && !self.hover_pending && !self.hover_block {
+            self.hover_pending = true;
+            unsafe {
+                SetTimer(Some(self.main), TIMER_HOVER, HOVER_OPEN_MS, None);
+            }
+        }
     }
 
     fn set_dpi(&mut self, dpi: u32) {
@@ -302,30 +378,20 @@ impl App {
         }
     }
 
+    /// The EDIT controls hold the text, selection, undo and clipboard of the form; GDI
+    /// cannot draw on the acrylic backdrop, so they sit outside the client area (still
+    /// focusable) and the panel draws their content.
     fn place_edits(&mut self) {
-        let s = self.scale();
         for (i, e) in self.edits.iter().enumerate() {
             unsafe {
-                match self.frame.fields[i] {
-                    Some(r) if self.visible => {
-                        let top = r.t + 6.0 - self.ui.scroll;
-                        let _ = SetWindowPos(
-                            *e,
-                            None,
-                            ((r.l + 9.0) * s).round() as i32,
-                            (top * s).round() as i32,
-                            ((r.w() - 18.0) * s).round() as i32,
-                            (20.0 * s).round() as i32,
-                            SWP_NOZORDER | SWP_NOACTIVATE,
-                        );
-                        let _ = ShowWindow(*e, SW_SHOW);
+                if self.visible && self.frame.target(Hit::Field(i)).is_some() {
+                    let _ = SetWindowPos(*e, None, -4000, 0, 400, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+                    let _ = ShowWindow(*e, SW_SHOWNA);
+                } else {
+                    if GetFocus() == *e {
+                        SetFocus(Some(self.main)).ok();
                     }
-                    _ => {
-                        if GetFocus() == *e {
-                            SetFocus(Some(self.main)).ok();
-                        }
-                        let _ = ShowWindow(*e, SW_HIDE);
-                    }
+                    let _ = ShowWindow(*e, SW_HIDE);
                 }
             }
         }
@@ -393,7 +459,7 @@ impl App {
             self.main,
             size,
             self.dpi as f32,
-            ui::BG,
+            ui::TINT,
             &self.frame.prims,
             self.ui.scroll,
             &overlay,
@@ -401,13 +467,14 @@ impl App {
     }
 
     fn scrollbar_rect(&self) -> Option<R> {
-        if self.height <= self.viewport + 0.5 {
+        let (width, height) = self.size;
+        if height <= self.viewport + 0.5 {
             return None;
         }
         let track = self.viewport - 4.0;
-        let len = (track * self.viewport / self.height).max(24.0);
-        let top = 2.0 + (track - len) * self.ui.scroll / (self.height - self.viewport);
-        Some(R::new(ui::WIDTH - SCROLLBAR_W - 2.0, top, SCROLLBAR_W, len))
+        let len = (track * self.viewport / height).max(24.0);
+        let top = 2.0 + (track - len) * self.ui.scroll / (height - self.viewport);
+        Some(R::new(width - SCROLLBAR_W - 2.0, top, SCROLLBAR_W, len))
     }
 
     fn scrollbar(&self) -> Vec<Prim> {
@@ -417,7 +484,7 @@ impl App {
                 vec![Prim::Rect {
                     r: R::new(r.l + 2.0, r.t, r.w() - 4.0, r.h()),
                     radius: 2.0,
-                    fill: Some(gfx::alpha(ui::TEXT, if active { 0.45 } else { 0.28 })),
+                    fill: Some(gfx::alpha(ui::G1, if active { 0.45 } else { 0.28 })),
                     stroke: None,
                 }]
             })
@@ -474,20 +541,28 @@ impl App {
     fn show_view(&mut self, view: View) {
         if self.ui.view != view {
             self.ui.focus = None;
+            self.ui.reset_armed = false;
         }
         self.ui.view = view;
         self.ui.scroll = 0.0;
         self.refresh();
     }
 
-    fn show(&mut self) {
+    /// Opens the popup on `view`; a pinned popup stays until a click outside, Esc or a click
+    /// on the icon, a hover popup closes when the cursor leaves.
+    fn show(&mut self, view: View, pinned: bool) {
+        self.pinned = pinned;
+        self.outside_since = None;
+        self.hover_pending = false;
         self.visible = true;
-        self.refresh();
-        self.fit(Some(()));
+        self.ui.hover = None;
+        self.show_view(view);
+        self.fit(true);
         unsafe {
-            let _ = ShowWindow(self.main, SW_RESTORE);
-            let _ = ShowWindow(self.main, SW_SHOW);
             let _ = SetForegroundWindow(self.main);
+            if !pinned {
+                SetTimer(Some(self.main), TIMER_LEAVE, 100, None);
+            }
         }
         self.refresh();
         self.paint();
@@ -498,10 +573,20 @@ impl App {
             return;
         }
         self.visible = false;
+        self.pinned = false;
+        self.hidden_at = tick_ms();
         self.ui.hover = None;
         self.ui.pressed = None;
+        self.ui.reset_armed = false;
+        self.ui.confirming.clear();
         unsafe {
+            let _ = KillTimer(Some(self.main), TIMER_LEAVE);
+            let _ = KillTimer(Some(self.main), TIMER_DISARM);
             let _ = ShowWindow(self.main, SW_HIDE);
+            if self.over_icon() {
+                self.hover_block = true;
+                SetTimer(Some(self.main), TIMER_LEAVE, 100, None);
+            }
         }
         self.place_edits();
         self.gfx.release();
@@ -517,11 +602,30 @@ impl App {
         }
     }
 
+    fn field_sel(&self, i: usize) -> (usize, usize) {
+        let (mut a, mut b) = (0u32, 0u32);
+        unsafe {
+            SendMessageW(
+                self.edits[i],
+                EM_GETSEL,
+                Some(WPARAM(&mut a as *mut u32 as usize)),
+                Some(LPARAM(&mut b as *mut u32 as isize)),
+            );
+        }
+        (a as usize, b as usize)
+    }
+
     fn set_field(&self, i: usize, text: &str) {
         let t = wide(text);
         unsafe {
             let _ = SetWindowTextW(self.edits[i], PCWSTR(t.as_ptr()));
         }
+    }
+
+    /// Closes the form and resets it to New preset with 25 / 5 / 1.
+    fn close_form(&mut self) {
+        self.reset_form();
+        self.ui.form_open = false;
     }
 
     /// `form.reset()`: back to New preset with 25 / 5 / 1.
@@ -548,7 +652,7 @@ impl App {
                 if self.core.save_preset(input).is_err() {
                     return;
                 }
-                self.reset_form();
+                self.close_form();
                 self.ui.confirming.clear();
             }
         }
@@ -572,7 +676,7 @@ impl App {
         match hit {
             Hit::Gear => {
                 let v = if self.ui.view == View::Settings {
-                    View::Dashboard
+                    View::Popup
                 } else {
                     View::Settings
                 };
@@ -580,7 +684,7 @@ impl App {
                 return;
             }
             Hit::Back => {
-                self.show_view(View::Dashboard);
+                self.show_view(View::Popup);
                 return;
             }
             Hit::Main => {
@@ -598,9 +702,9 @@ impl App {
                 }
                 return;
             }
-            Hit::Stop => self.command(Command::Stop),
-            Hit::Chip(id) => {
-                let _ = self.core.start_preset(id);
+            Hit::Stop => self.core.end_session(),
+            Hit::Select(id) => {
+                let _ = self.core.select_preset(id);
             }
             Hit::Toggle(i) => match i {
                 ui::AUTO_START => {
@@ -634,7 +738,13 @@ impl App {
                     }
                 }
             }
-            Hit::PresetsHeader => self.ui.presets_open = !self.ui.presets_open,
+            Hit::AddPreset => {
+                self.reset_form();
+                self.ui.form_open = true;
+                self.refresh();
+                self.focus_field(ui::NAME, false);
+                return;
+            }
             Hit::Edit(id) => {
                 if let Some(p) = self.core.presets.get(id).cloned() {
                     self.set_field(ui::NAME, &p.name);
@@ -642,9 +752,16 @@ impl App {
                     self.set_field(ui::BREAK_MIN, &p.break_minutes.to_string());
                     self.set_field(ui::CYCLES, &p.cycles.to_string());
                     self.ui.editing = Some(p);
+                    self.ui.form_open = true;
+                    self.ui.form_error.clear();
                     self.refresh();
                     self.focus_field(ui::NAME, false);
+                    unsafe {
+                        SendMessageW(self.edits[ui::NAME], EM_SETSEL, Some(WPARAM(usize::MAX >> 1)), Some(LPARAM(-1)));
+                    }
+                    self.refresh();
                 }
+                return;
             }
             Hit::Delete(id) => {
                 self.ui.confirming.insert(id);
@@ -653,18 +770,46 @@ impl App {
                 self.ui.confirming.remove(&id);
             }
             Hit::ConfirmDelete(id) => match self.core.delete_preset(id) {
-                Ok(()) => self.ui.confirming.clear(),
+                Ok(()) => {
+                    self.ui.confirming.clear();
+                    if self.ui.editing.as_ref().is_some_and(|p| p.id == id) {
+                        self.close_form();
+                    }
+                }
                 Err(e) => self.ui.form_error = e,
             },
             Hit::Submit => {
                 self.submit();
                 return;
             }
-            Hit::CancelEdit => self.reset_form(),
+            Hit::CancelEdit => self.close_form(),
             Hit::Field(i) => self.focus_field(i, false),
-            Hit::Row(_) | Hit::Streak | Hit::ResetRow => {}
+            Hit::Streak => {}
         }
         self.changed();
+    }
+
+    /// Puts the caret of a field where it was clicked.
+    fn click_field(&mut self, i: usize, x: f32) {
+        self.focus_field(i, false);
+        let Some(r) = self.frame.target(Hit::Field(i)).map(|t| t.r) else {
+            return;
+        };
+        let text: Vec<u16> = self.field_text(i).encode_utf16().collect();
+        let dx = x - (r.l + 10.0);
+        let font = gfx::font(14, 400);
+        let mut best = (0usize, f32::MAX);
+        for n in 0..=text.len() {
+            let w = self.gfx.measure(font, &String::from_utf16_lossy(&text[..n]));
+            let d = (w - dx).abs();
+            if d < best.1 {
+                best = (n, d);
+            }
+        }
+        unsafe {
+            SendMessageW(self.edits[i], EM_SETSEL, Some(WPARAM(best.0)), Some(LPARAM(best.0 as isize)));
+        }
+        self.refresh();
     }
 
     fn focus_field(&mut self, i: usize, select: bool) {
@@ -722,7 +867,9 @@ impl App {
             v if v == VK_TAB.0 => self.move_focus(shift),
             v if v == VK_ESCAPE.0 => {
                 if self.ui.view == View::Settings {
-                    self.show_view(View::Dashboard);
+                    self.show_view(View::Popup);
+                } else {
+                    self.hide();
                 }
             }
             v if v == VK_RETURN.0 || v == VK_SPACE.0 => {
@@ -748,8 +895,8 @@ impl App {
         let (x, y) = self.mouse_pos(lp);
         if let Some((start_y, start_scroll)) = self.drag {
             let track = self.viewport - 4.0;
-            let len = (track * self.viewport / self.height).max(24.0);
-            let k = (self.height - self.viewport) / (track - len).max(1.0);
+            let len = (track * self.viewport / self.size.1).max(24.0);
+            let k = (self.size.1 - self.viewport) / (track - len).max(1.0);
             self.ui.scroll = start_scroll + (y - start_y) * k;
             self.clamp_scroll();
             self.place_edits();
@@ -805,7 +952,7 @@ impl App {
         self.ui.focus_visible = false;
         match hit {
             Some(Hit::Field(i)) => {
-                self.focus_field(i, false);
+                self.click_field(i, x);
                 return;
             }
             Some(h) => {
@@ -915,10 +1062,11 @@ fn popup_menu(owner: HWND, nodes: &[Node]) -> Option<String> {
             let menu = CreatePopupMenu().unwrap_or_default();
             for node in nodes {
                 match node {
-                    Node::Action { id, label } => {
+                    Node::Action { id, label, checked } => {
                         ids.push(id.clone());
                         let t = wide(label);
-                        let _ = AppendMenuW(menu, MF_STRING, ids.len(), PCWSTR(t.as_ptr()));
+                        let flags = if *checked { MF_STRING | MF_CHECKED } else { MF_STRING };
+                        let _ = AppendMenuW(menu, flags, ids.len(), PCWSTR(t.as_ptr()));
                     }
                     Node::Separator => {
                         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -953,12 +1101,8 @@ fn popup_menu(owner: HWND, nodes: &[Node]) -> Option<String> {
 fn tray_action(id: &str) {
     match id {
         "exit" => quit(),
-        "dashboard" | "settings" => {
-            let v = if id == "settings" { View::Settings } else { View::Dashboard };
-            with_app(|a| {
-                a.show_view(v);
-                a.show();
-            });
+        "settings" => {
+            with_app(|a| a.show(View::Settings, true));
         }
         "pause" => {
             with_app(|a| a.command(Command::Pause));
@@ -1004,14 +1148,25 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     match msg {
         WM_TRAY => {
             match (lp.0 & 0xffff) as u32 {
-                NIN_SELECT | 0x401 => {
+                NIN_SELECT | NIN_KEYSELECT => {
+                    with_app(App::tray_click);
+                }
+                WM_MOUSEMOVE => {
+                    with_app(App::tray_hover);
+                }
+                NIN_POPUPCLOSE => {
                     with_app(|a| {
-                        a.show_view(View::Dashboard);
-                        a.show();
+                        if a.hover_pending && !a.over_icon() {
+                            a.hover_pending = false;
+                            let _ = KillTimer(Some(a.main), TIMER_HOVER);
+                        }
                     });
                 }
                 WM_CONTEXTMENU => {
                     let nodes = with_app(|a| {
+                        a.hide();
+                        a.hover_pending = false;
+                        let _ = KillTimer(Some(a.main), TIMER_HOVER);
                         let (snap, presets, quick) = a.model();
                         menu_model(&snap, &presets, quick.as_ref())
                     });
@@ -1109,7 +1264,13 @@ unsafe extern "system" fn edit_proc(
         WM_CONTEXTMENU => return LRESULT(0),
         _ => {}
     }
-    DefSubclassProc(hwnd, msg, wp, lp)
+    let r = DefSubclassProc(hwnd, msg, wp, lp);
+    // The panel draws the text, caret and selection: repaint after every edit or caret move.
+    if matches!(msg, WM_KEYDOWN | WM_CHAR | WM_PASTE | WM_CUT | WM_CLEAR | WM_UNDO) || msg == EM_SETSEL {
+        let main = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
+        post(main, WM_REFRESH, 0, 0);
+    }
+    r
 }
 
 unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -1124,25 +1285,6 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_ERASEBKGND => Some(LRESULT(1)),
         WM_CLOSE => done(with_app(App::hide)),
-        WM_SYSCOMMAND if (wp.0 & 0xfff0) as u32 == SC_MINIMIZE => done(with_app(App::hide)),
-        // Never maximized: no maximize box, and Win+Up / snap requests are swallowed.
-        WM_SYSCOMMAND if (wp.0 & 0xfff0) as u32 == SC_MAXIMIZE => Some(LRESULT(0)),
-        WM_SIZE if wp.0 as u32 == SIZE_MAXIMIZED => {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
-            Some(LRESULT(0))
-        }
-        WM_SIZE if wp.0 as u32 == SIZE_MINIMIZED => {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
-            done(with_app(App::hide))
-        }
-        WM_CTLCOLOREDIT => {
-            let hdc = HDC(wp.0 as *mut _);
-            let focused = GetFocus().0 as isize == lp.0;
-            let (normal, focus) = BRUSHES.with(|b| b.get());
-            SetTextColor(hdc, colorref(ui::TEXT));
-            SetBkColor(hdc, colorref(if focused { ui::INPUT_FOCUS_BG } else { ui::INPUT_BG }));
-            Some(LRESULT(if focused { focus } else { normal }))
-        }
         WM_COMMAND => {
             let code = ((wp.0 >> 16) & 0xffff) as u32;
             // EN_SETFOCUS / EN_KILLFOCUS: the input border follows the focus.
@@ -1152,10 +1294,10 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             Some(LRESULT(0))
         }
         WM_REFRESH => done(with_app(App::refresh)),
-        WM_SHOW_MAIN => done(with_app(App::show)),
+        WM_SHOW_MAIN => done(with_app(|a| a.show(View::Popup, true))),
         WM_REFIT => done(with_app(|a| {
             if a.visible {
-                a.fit(None);
+                a.fit(false);
                 a.refresh();
             }
         })),
@@ -1166,6 +1308,14 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         WM_ACTIVATE => {
             if (wp.0 & 0xffff) != 0 {
                 post(hwnd, WM_REFRESH, 0, 0);
+            } else {
+                // Click outside: a pinned popup closes, a hover popup closes unless the
+                // cursor is still on it or on the icon.
+                with_app(|a| {
+                    if a.pinned || !(a.over_icon() || a.over_panel()) {
+                        a.hide();
+                    }
+                });
             }
             None
         }
@@ -1179,10 +1329,7 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             }
             Some(LRESULT(0))
         }
-        WM_SETTINGCHANGE => {
-            dark_title_bar(hwnd);
-            None
-        }
+
         WM_MOUSEMOVE => done(with_app(|a| a.mouse_move(lp))),
         0x02a3 => done(with_app(|a| {
             a.tracking = false;
@@ -1190,7 +1337,10 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 a.refresh();
             }
         })),
-        WM_LBUTTONDOWN => done(with_app(|a| a.mouse_down(lp))),
+        WM_LBUTTONDOWN => done(with_app(|a| {
+            a.pin();
+            a.mouse_down(lp);
+        })),
         WM_LBUTTONUP => done(with_app(|a| a.mouse_up(lp))),
         WM_MOUSEWHEEL => done(with_app(|a| a.wheel(wp))),
         WM_CONTEXTMENU => Some(LRESULT(0)),
@@ -1221,6 +1371,14 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 let _ = KillTimer(Some(a.main), TIMER_ANIM);
             }
         })),
+        WM_TIMER if wp.0 == TIMER_HOVER => done(with_app(|a| {
+            let _ = KillTimer(Some(a.main), TIMER_HOVER);
+            a.hover_pending = false;
+            if !a.visible && !a.hover_block && a.over_icon() {
+                a.show(View::Popup, false);
+            }
+        })),
+        WM_TIMER if wp.0 == TIMER_LEAVE => done(with_app(App::hover_tick)),
         WM_TIMER if wp.0 == TIMER_DISARM => done(with_app(|a| {
             let _ = KillTimer(Some(a.main), TIMER_DISARM);
             a.ui.reset_armed = false;
@@ -1232,14 +1390,27 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     result.unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp))
 }
 
-fn dark_title_bar(hwnd: HWND) {
-    let dark: i32 = i32::from(!sys::light_apps());
+/// Glance's window look: dark, rounded corners, transient acrylic backdrop under a client
+/// area that is all glass, so the Direct2D tint is drawn over the blur.
+fn acrylic(hwnd: HWND) {
+    fn set<T>(hwnd: HWND, attr: windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE, v: T) {
+        unsafe {
+            let _ = DwmSetWindowAttribute(hwnd, attr, (&v as *const T).cast(), size_of::<T>() as u32);
+        }
+    }
+    set(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, 1i32);
+    set(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+    set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW);
+    set(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, 1i32);
     unsafe {
-        let _ = DwmSetWindowAttribute(
+        let _ = DwmExtendFrameIntoClientArea(
             hwnd,
-            DWMWA_USE_IMMERSIVE_DARK_MODE,
-            (&dark as *const i32).cast(),
-            4,
+            &MARGINS {
+                cxLeftWidth: -1,
+                cxRightWidth: -1,
+                cyTopHeight: -1,
+                cyBottomHeight: -1,
+            },
         );
     }
 }
@@ -1325,21 +1496,13 @@ pub fn run() {
         let dir = data_dir(std::env::var_os("FOCUSDOT_DATA_DIR"), &sys::roaming_app_data());
         let core = Core::load(&dir);
 
-        let title_icon = sys::icon_from_rgba(&window_title_icon(), 256);
-        let bg = CreateSolidBrush(colorref(ui::BG));
-        BRUSHES.with(|b| {
-            b.set((
-                CreateSolidBrush(colorref(ui::INPUT_BG)).0 as isize,
-                CreateSolidBrush(colorref(ui::INPUT_FOCUS_BG)).0 as isize,
-            ))
-        });
         let id = instance_id();
         let si_class = wide(&format!("{id}-sic"));
         let si_name = wide(&format!("{id}-siw"));
         register(&si_class, Some(single_instance_proc), HBRUSH::default(), HICON::default());
         register(&wide("FocusdotTray"), Some(tray_proc), HBRUSH::default(), HICON::default());
         let main_class = wide("FocusdotWindow");
-        register(&main_class, Some(main_proc), bg, title_icon);
+        register(&main_class, Some(main_proc), HBRUSH::default(), HICON::default());
 
         let _ = CreateWindowExW(
             WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOOLWINDOW,
@@ -1372,14 +1535,14 @@ pub fn run() {
             return;
         };
         let Ok(main) = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
+            WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
             PCWSTR(main_class.as_ptr()),
             w!("focusdot"),
-            MAIN_STYLE,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            420,
-            360,
+            WINDOW_STYLE(WS_POPUP.0 | WS_CLIPCHILDREN.0),
+            0,
+            0,
+            248,
+            96,
             None,
             None,
             Some(hinst.into()),
@@ -1387,9 +1550,7 @@ pub fn run() {
         ) else {
             return;
         };
-        SendMessageW(main, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(title_icon.0 as isize)));
-        SendMessageW(main, WM_SETICON, Some(WPARAM(ICON_SMALL as usize)), Some(LPARAM(title_icon.0 as isize)));
-        dark_title_bar(main);
+        acrylic(main);
 
         let mut edits = [HWND::default(); 4];
         for (i, e) in edits.iter_mut().enumerate() {
@@ -1410,8 +1571,6 @@ pub fn run() {
             .unwrap_or_default();
             let _ = SetWindowSubclass(*e, Some(edit_proc), 1, i);
         }
-        let cue = wide("Deep work");
-        SendMessageW(edits[ui::NAME], EM_SETCUEBANNER, Some(WPARAM(0)), Some(LPARAM(cue.as_ptr() as isize)));
 
         let tooltip = CreateWindowExW(
             windows::Win32::UI::WindowsAndMessaging::WS_EX_TOPMOST,
@@ -1457,9 +1616,14 @@ pub fn run() {
             autostart: sys::autostart_enabled(),
             tracking: false,
             last_main_click: None,
-            viewport: 360.0,
+            viewport: 96.0,
             drag: None,
-            height: 0.0,
+            size: (0.0, 0.0),
+            pinned: false,
+            hover_pending: false,
+            hover_block: false,
+            hidden_at: 0,
+            outside_since: None,
         };
         let dpi = app.dpi;
         app.set_dpi(dpi);

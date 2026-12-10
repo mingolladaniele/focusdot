@@ -1,5 +1,7 @@
-//! Layout and look of the window, following `index.html` and `styles.css` of the Tauri build
-//! (sizes in logical px, measured against the WebView with UI Automation).
+//! Layout and look of the tray popup (prototype P, `docs/ui-minimal-mockup-v3`): a 248 x 96
+//! panel with the time and two or three icon buttons, and the settings in the same panel,
+//! 300 px wide. Colours, sizes and strokes follow Glance (`glance/src/ui.rs`): Windows 11
+//! transient acrylic, Segoe UI Variable, 32 x 32 icon buttons with 4 px corners.
 
 use std::collections::HashSet;
 use std::time::Instant;
@@ -21,17 +23,15 @@ pub struct Tween {
     to: f32,
     start: Option<Instant>,
     dur: f32,
-    linear: bool,
 }
 
 impl Tween {
-    const fn new(dur: f32, linear: bool) -> Self {
+    const fn new(dur: f32) -> Self {
         Self {
             from: 0.0,
             to: 0.0,
             start: None,
             dur,
-            linear,
         }
     }
 
@@ -44,8 +44,7 @@ impl Tween {
 
     pub fn value(&self, now: Instant) -> f32 {
         let t = self.progress(now);
-        let k = if self.linear { t } else { ease(t) };
-        self.from + (self.to - self.from) * k
+        self.from + (self.to - self.from) * ease(t)
     }
 
     /// Starts moving to `to` from wherever the value is now.
@@ -83,20 +82,15 @@ fn ease(t: f32) -> f32 {
     bez(0.1, 1.0, (lo + hi) / 2.0)
 }
 
-/// The transitions of `styles.css`: switch thumb and track .2s ease, chevron .2s ease,
-/// rail width .4s linear.
+/// Switch thumbs slide in 0.2 s.
 pub struct Anim {
     pub now: Instant,
     pub switches: [Tween; 4],
-    pub chevron: Tween,
-    pub rail: Tween,
 }
 
 impl Anim {
     pub fn moving(&self) -> bool {
         self.switches.iter().any(|t| t.moving(self.now))
-            || self.chevron.moving(self.now)
-            || self.rail.moving(self.now)
     }
 }
 
@@ -104,9 +98,7 @@ impl Default for Anim {
     fn default() -> Self {
         Self {
             now: Instant::now(),
-            switches: [Tween::new(0.2, false); 4],
-            chevron: Tween::new(0.2, false),
-            rail: Tween::new(0.4, true),
+            switches: [Tween::new(0.2); 4],
         }
     }
 }
@@ -115,52 +107,42 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
     [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
 }
 
-pub const WIDTH: f32 = 420.0;
-const PAD: f32 = 16.0;
-const GAP: f32 = 12.0;
-const L14: f32 = 18.0;
-const L12: f32 = 16.0;
+const fn white(a: f32) -> Color {
+    [1.0, 1.0, 1.0, a]
+}
 
-pub const BG: Color = rgb(0x101214);
-const SURFACE: Color = rgb(0x16191b);
-const SURFACE2: Color = rgb(0x1c1e21);
-const SURFACE3: Color = rgb(0x242729);
-const LINE: Color = rgb(0x313336);
-const LINE_SOFT: Color = rgb(0x27292c);
-pub const TEXT: Color = rgb(0xeceff2);
-const MUTED: Color = rgb(0x8f9296);
-const DIM: Color = rgb(0x616467);
-// WebView2 colour-manages CSS colours to the display profile, a plain D2D target does not.
-// These are the values the v0.1.11 window actually shows on screen (measured), so the
-// native window looks the same. Greys are unaffected by the profile.
-const DANGER: Color = rgb(0xd67b7a);
-const FOCUS: Color = rgb(0x58b473);
-const BREAK: Color = rgb(0x608fe0);
-const ON_FOCUS: Color = rgb(0x06100a);
-const ON_BREAK: Color = rgb(0x040e1a);
-const RAIL: Color = rgb(0x202224);
-const TOGGLE_BG: Color = rgb(0x141618);
-const TRACK: Color = rgb(0x2c2e30);
-const CHIP_SMALL_FOCUS: Color = rgb(0x50956f);
-const CHIP_SMALL_BREAK: Color = rgb(0x577fb0);
-/// Input background while focused (`oklch(0.18 0.005 250)`, same as the page).
-pub const INPUT_FOCUS_BG: Color = BG;
-pub const INPUT_BG: Color = SURFACE2;
+pub const POPUP_W: f32 = 248.0;
+pub const POPUP_H: f32 = 96.0;
+pub const SETTINGS_W: f32 = 300.0;
+const PAD: f32 = 16.0;
+const ROW: f32 = 36.0;
+
+/// Translucent tint over the acrylic backdrop (Glance's TINT): reads as #353536 on a dark
+/// desktop, like the mockup.
+pub const TINT: Color = [0.11, 0.11, 0.115, 0.55];
+pub const G1: Color = white(1.0);
+const G2: Color = white(0.79);
+const G3: Color = white(0.54);
+const G4: Color = white(0.36);
+const STROKE: Color = white(0.08);
+const HOVER: Color = white(0.07);
+const PRESS: Color = white(0.10);
+const PRESS_HOT: Color = white(0.14);
+const INPUT: Color = white(0.06);
+const ACCENT: Color = rgb(0x60cdff);
+const NOW: Color = rgb(0xff8a80);
+const BLACK: Color = rgb(0x000000);
 
 const F14: Font = font(14, 400);
-const F14_500: Font = font(14, 500);
 const F14_600: Font = font(14, 600);
-const F13: Font = font(13, 400);
 const F12: Font = font(12, 400);
-const F12_500: Font = font(12, 500);
 const F12_600: Font = font(12, 600);
-const DIGITS: Font = display_font(56, 600);
-const STAT: Font = display_font(18, 600);
-const HEAD_TIMER: Font = display_font(14, 600);
+const CLOCK: Font = display_font(40, 300);
+const STAT: Font = display_font(16, 400);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
-    Dashboard,
+    Popup,
     Settings,
 }
 
@@ -169,7 +151,7 @@ pub const AUTO_START: usize = 0;
 pub const OVERTIME: usize = 1;
 pub const NOTIFICATIONS: usize = 2;
 
-/// Index of a preset form field (and of its child EDIT control).
+/// Index of a preset form field (and of its hidden EDIT control).
 pub const NAME: usize = 0;
 pub const FOCUS_MIN: usize = 1;
 pub const BREAK_MIN: usize = 2;
@@ -180,17 +162,15 @@ pub enum Hit {
     Gear,
     Main,
     Stop,
-    Chip(Uuid),
     Back,
     Toggle(usize),
     Reset,
-    ResetRow,
-    PresetsHeader,
-    Row(Uuid),
+    Select(Uuid),
     Edit(Uuid),
     Delete(Uuid),
     ConfirmDelete(Uuid),
     CancelDelete(Uuid),
+    AddPreset,
     Field(usize),
     Submit,
     CancelEdit,
@@ -201,14 +181,19 @@ pub enum Hit {
 impl Hit {
     /// Whether a click on it does something (pointer cursor, focusable).
     pub fn active(self) -> bool {
-        !matches!(
-            self,
-            Hit::Row(_) | Hit::Streak | Hit::Field(_) | Hit::ResetRow
-        )
+        !matches!(self, Hit::Streak | Hit::Field(_))
     }
 }
 
-/// Everything the window shows, gathered before each layout.
+/// Text and selection (UTF-16 offsets) of a preset form field; the EDIT control holds the
+/// real state and the panel draws it.
+#[derive(Clone, Default)]
+pub struct FieldView {
+    pub text: String,
+    pub sel: (usize, usize),
+}
+
+/// Everything the panel shows, gathered before each layout.
 pub struct Model<'a> {
     pub snapshot: TimerSnapshot,
     pub presets: &'a [Preset],
@@ -216,12 +201,13 @@ pub struct Model<'a> {
     pub stats: Stats,
     pub settings: AppSettings,
     pub autostart: bool,
+    pub fields: [FieldView; 4],
 }
 
-/// View state that lives only in the window (the DOM state of the old page).
+/// View state that lives only in the panel.
 pub struct Ui {
     pub view: View,
-    pub presets_open: bool,
+    pub form_open: bool,
     pub editing: Option<Preset>,
     pub confirming: HashSet<Uuid>,
     pub reset_armed: bool,
@@ -238,8 +224,8 @@ pub struct Ui {
 impl Default for Ui {
     fn default() -> Self {
         Self {
-            view: View::Dashboard,
-            presets_open: false,
+            view: View::Popup,
+            form_open: false,
             editing: None,
             confirming: HashSet::new(),
             reset_armed: false,
@@ -262,13 +248,12 @@ pub struct Target {
     pub tip: Option<String>,
 }
 
-/// Result of a layout pass: what to draw, where the targets and fields are, how tall it is.
+/// Result of a layout pass: what to draw, where the targets are, how big the panel is.
 #[derive(Default)]
 pub struct Frame {
     pub prims: Vec<Prim>,
     pub targets: Vec<Target>,
-    /// Input boxes of the preset form (content coordinates), when shown.
-    pub fields: [Option<R>; 4],
+    pub width: f32,
     pub height: f32,
     pub order: Vec<Hit>,
 }
@@ -347,23 +332,10 @@ impl Frame {
             rotate: 0.0,
         });
     }
-}
 
-fn accent(snapshot: &TimerSnapshot) -> (Color, Color, Color) {
-    if snapshot.phase == Phase::Break {
-        (BREAK, ON_BREAK, CHIP_SMALL_BREAK)
-    } else {
-        (FOCUS, ON_FOCUS, CHIP_SMALL_FOCUS)
+    fn line(&mut self, y: f32, w: f32) {
+        self.rect(R::new(0.0, y, w, 1.0), 0.0, Some(STROKE), None);
     }
-}
-
-fn brighten(c: Color, k: f32) -> Color {
-    [
-        (c[0] * k).min(1.0),
-        (c[1] * k).min(1.0),
-        (c[2] * k).min(1.0),
-        c[3],
-    ]
 }
 
 fn glyph_icon(g: Glyph) -> Icon {
@@ -375,8 +347,41 @@ fn glyph_icon(g: Glyph) -> Icon {
     }
 }
 
-fn centered(cx: f32, w: f32) -> f32 {
-    cx - w / 2.0
+/// Splits `text` into lines no wider than `w`.
+fn wrap(gfx: &Gfx, font: Font, text: &str, w: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in text.split(' ') {
+        let next = if cur.is_empty() {
+            word.to_string()
+        } else {
+            format!("{cur} {word}")
+        };
+        if !cur.is_empty() && gfx.measure(font, &next) > w {
+            lines.push(std::mem::replace(&mut cur, word.to_string()));
+        } else {
+            cur = next;
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
+/// Prefix of `text` up to a UTF-16 offset.
+fn prefix16(text: &str, n: usize) -> String {
+    String::from_utf16_lossy(&text.encode_utf16().take(n).collect::<Vec<_>>())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// The state's main action: filled square.
+    Primary,
+    Normal,
+    /// The gear: always last, greyer.
+    Quiet,
+    Disabled,
 }
 
 impl Ui {
@@ -384,38 +389,24 @@ impl Ui {
         self.hover == Some(h)
     }
 
-    fn down(&self, h: Hit) -> f32 {
-        if self.pressed == Some(h) && self.hover == Some(h) {
-            1.0
-        } else {
-            0.0
-        }
+    fn down(&self, h: Hit) -> bool {
+        self.pressed == Some(h) && self.hover == Some(h)
     }
 
     pub fn layout(&self, gfx: &Gfx, m: &Model, version: &str) -> Frame {
         let mut f = Frame::default();
-        let bottom = match self.view {
-            View::Dashboard => self.dashboard(gfx, m, &mut f),
+        match self.view {
+            View::Popup => self.popup(gfx, m, &mut f),
             View::Settings => self.settings(gfx, m, &mut f, version),
-        };
-        f.height = bottom + PAD;
+        }
         if self.focus_visible {
             if let Some(t) = self.focus.and_then(|h| f.target(h)) {
                 if !matches!(t.hit, Hit::Field(_)) {
-                    let (acc, _, _) = accent(&m.snapshot);
-                    let r = t.r.inset(-2.0);
-                    let radius = t.radius + 2.0;
                     f.prims.push(Prim::Rect {
-                        r,
-                        radius,
+                        r: t.r.inset(-1.0),
+                        radius: t.radius + 1.0,
                         fill: None,
-                        stroke: Some(alpha(acc, 0.55)),
-                    });
-                    f.prims.push(Prim::Rect {
-                        r: r.inset(1.0),
-                        radius: radius - 1.0,
-                        fill: None,
-                        stroke: Some(alpha(acc, 0.55)),
+                        stroke: Some(G1),
                     });
                 }
             }
@@ -423,271 +414,185 @@ impl Ui {
         f
     }
 
-    fn icon_button(&self, f: &mut Frame, hit: Hit, r: R, icon: Icon, tip: &str) {
-        let hot = self.hovered(hit);
-        if hot {
-            f.rect(r, 4.0, Some(SURFACE3), None);
+    fn icon_button(&self, f: &mut Frame, hit: Hit, r: R, icon: Icon, kind: Kind, tip: &str) {
+        let hot = self.hovered(hit) && kind != Kind::Disabled;
+        let bg = match kind {
+            Kind::Primary if hot || self.down(hit) => Some(PRESS_HOT),
+            Kind::Primary => Some(PRESS),
+            _ if self.down(hit) => Some(PRESS),
+            _ if hot => Some(HOVER),
+            _ => None,
+        };
+        if bg.is_some() {
+            f.rect(r, 4.0, bg, None);
         }
+        let color = match kind {
+            Kind::Primary => G1,
+            Kind::Normal => G2,
+            Kind::Quiet if hot => G2,
+            Kind::Quiet => G3,
+            Kind::Disabled => G4,
+        };
         let s = 16.0;
         f.icon(
             icon,
             R::new(r.l + (r.w() - s) / 2.0, r.t + (r.h() - s) / 2.0, s, s),
-            if hot { TEXT } else { MUTED },
+            color,
         );
         f.add(hit, r, 4.0, Some(tip.to_string()));
     }
 
-    fn dashboard(&self, gfx: &Gfx, m: &Model, f: &mut Frame) -> f32 {
+    /// The 248 x 96 popup: one word, the digits, the buttons for the state and the gear.
+    fn popup(&self, _gfx: &Gfx, m: &Model, f: &mut Frame) {
         let snap = &m.snapshot;
-        let (acc, on_acc, chip_small) = accent(snap);
-        let idle = snap.phase == Phase::Idle;
-        let dim = if idle || snap.running { 1.0 } else { 0.4 };
-
-        let card_top = PAD;
-        let cx = WIDTH / 2.0;
-        let (il, ir) = (PAD + 17.0, WIDTH - PAD - 17.0);
-        let mut y = card_top + 17.0;
-        let mut body = Vec::new();
-        std::mem::swap(&mut body, &mut f.prims);
-
-        let phase = view::phase_label(snap);
-        f.text(R::new(il, y, ir - il, 20.0), &phase, F14, MUTED, Align::Center);
-        y += 20.0 + GAP;
-
-        let digits = view::digits(snap, m.quick);
-        let color = if snap.phase == Phase::Overtime { acc } else { TEXT };
-        f.nums(
-            R::new(il, y - 6.0, ir - il, 68.0),
-            &digits,
-            DIGITS,
-            alpha(color, dim),
-            Align::Center,
-        );
-        y += 56.0 + GAP;
-
-        f.rect(R::new(il, y, ir - il, 4.0), 2.0, Some(RAIL), None);
-        let pct = self.anim.rail.value(self.anim.now);
-        if pct > 0.0 {
-            f.rect(
-                R::new(il, y, (ir - il) * pct, 4.0),
-                2.0,
-                Some(alpha(acc, dim)),
-                None,
-            );
-        }
-        y += 4.0 + GAP + 4.0;
-
-        let action = view::main_action_for(snap, m.quick);
-        let (label, tip, glyph, enabled) = match &action {
-            Some(a) => (a.label.clone(), a.title.clone(), a.glyph, true),
-            None => (
-                view::MAIN_DISABLED_LABEL.to_string(),
-                view::MAIN_DISABLED_TITLE.to_string(),
-                Glyph::Play,
-                false,
-            ),
-        };
-        let lw = gfx.measure(F14_600, &label);
-        let bw = (lw + 48.0).clamp(176.0, ir - il);
-        let shift = if enabled { self.down(Hit::Main) } else { 0.0 };
-        let br = R::new(centered(cx, bw), y + shift, bw, 32.0);
-        let mut fill = acc;
-        if enabled && self.hovered(Hit::Main) {
-            fill = brighten(fill, 1.08);
-        }
-        let op = if enabled { 1.0 } else { 0.5 };
-        f.rect(br, 8.0, Some(alpha(fill, op)), None);
-        let content_w = (14.0 + 8.0 + lw).min(bw - 26.0);
-        let gx = centered(cx, content_w);
-        f.icon(
-            glyph_icon(glyph),
-            R::new(gx, br.t + 9.0, 14.0, 14.0),
-            alpha(on_acc, op),
-        );
+        f.width = POPUP_W;
+        f.height = POPUP_H;
+        let label_color = if snap.phase == Phase::Overtime { NOW } else { G3 };
         f.text(
-            R::new(gx + 22.0, br.t, content_w - 22.0, 32.0),
-            &label,
-            F14_600,
-            alpha(on_acc, op),
+            R::new(PAD, 14.0, POPUP_W - PAD - 12.0, 16.0),
+            &view::popup_label(snap, m.quick),
+            F12_600,
+            label_color,
             Align::Left,
         );
-        if enabled {
-            f.add(Hit::Main, R::new(br.l, y, bw, 32.0), 8.0, Some(tip));
-        } else {
-            f.targets.push(Target {
-                hit: Hit::Streak,
-                r: R::new(br.l, y, bw, 32.0),
-                radius: 8.0,
-                tip: Some(tip),
-            });
-        }
-        y += 32.0;
-
-        if view::shows_stop(snap) {
-            y += 4.0;
-            let sw = gfx.measure(F14, "Stop") + 24.0;
-            let sr = R::new(centered(cx, sw), y + self.down(Hit::Stop), sw, 32.0);
-            let hot = self.hovered(Hit::Stop);
-            if hot {
-                f.rect(sr, 8.0, Some(SURFACE3), None);
-            }
-            f.text(sr, "Stop", F14, if hot { TEXT } else { MUTED }, Align::Center);
-            f.add(Hit::Stop, R::new(sr.l, y, sw, 32.0), 8.0, None);
-            y += 32.0;
-        }
-
-        if idle && !m.presets.is_empty() {
-            y += GAP;
-            let chips: Vec<(Uuid, String, String, f32, bool)> = m
-                .presets
-                .iter()
-                .map(|p| {
-                    let (label, detail) = view::chip_label(p);
-                    let active = Some(p.id) == m.quick.map(|q| q.id);
-                    let lf = if active { F12_500 } else { F12 };
-                    let mut w = 26.0 + gfx.measure(lf, &label);
-                    if !detail.is_empty() {
-                        w += 6.0 + gfx.measure_nums(F12, &detail);
-                    }
-                    (p.id, label, detail, w.min(ir - il), active)
-                })
-                .collect();
-            let mut rows: Vec<Vec<usize>> = vec![vec![]];
-            let mut used = 0.0;
-            for (i, c) in chips.iter().enumerate() {
-                let extra = if rows.last().is_some_and(|r| !r.is_empty()) {
-                    6.0
-                } else {
-                    0.0
-                };
-                if used + extra + c.3 > ir - il && !rows.last().unwrap().is_empty() {
-                    rows.push(vec![]);
-                    used = 0.0;
-                }
-                let extra = if rows.last().unwrap().is_empty() { 0.0 } else { 6.0 };
-                used += extra + c.3;
-                rows.last_mut().unwrap().push(i);
-            }
-            for (ri, row) in rows.iter().enumerate() {
-                let total: f32 =
-                    row.iter().map(|&i| chips[i].3).sum::<f32>() + 6.0 * (row.len() - 1) as f32;
-                let mut x = centered(cx, total);
-                let ry = y + ri as f32 * 34.0;
-                for &i in row {
-                    let (id, label, detail, w, active) = &chips[i];
-                    let hit = Hit::Chip(*id);
-                    let r = R::new(x, ry, *w, 28.0);
-                    let hot = self.hovered(hit);
-                    let (bg, border, fg, small) = if *active {
-                        (Some(alpha(acc, 0.12)), alpha(acc, 0.55), acc, chip_small)
-                    } else if hot {
-                        (Some(SURFACE3), LINE, TEXT, DIM)
-                    } else {
-                        (None, LINE, MUTED, DIM)
-                    };
-                    f.rect(r, 14.0, bg, Some(border));
-                    let lf = if *active { F12_500 } else { F12 };
-                    let lw = gfx.measure(lf, label);
-                    f.text(R::new(x + 13.0, ry, lw + 1.0, 28.0), label, lf, fg, Align::Left);
-                    if !detail.is_empty() {
-                        f.nums(
-                            R::new(x + 13.0 + lw + 6.0, ry, w - lw - 32.0 + 1.0, 28.0),
-                            detail,
-                            F12,
-                            small,
-                            Align::Left,
-                        );
-                    }
-                    let p = m.presets.iter().find(|p| p.id == *id);
-                    f.add(hit, r, 14.0, p.map(view::chip_title));
-                    x += w + 6.0;
-                }
-            }
-            y += rows.len() as f32 * 34.0 - 6.0;
-        }
-
-        let card_bottom = y + 17.0;
-        let card = R {
-            l: PAD,
-            t: card_top,
-            r: WIDTH - PAD,
-            b: card_bottom,
-        };
-        let mut card_prims = vec![Prim::Rect {
-            r: card,
-            radius: 12.0,
-            fill: Some(SURFACE),
-            stroke: Some(LINE_SOFT),
-        }];
-        card_prims.append(&mut f.prims);
-        body.append(&mut card_prims);
-        f.prims = body;
-        self.icon_button(
-            f,
-            Hit::Gear,
-            R::new(WIDTH - PAD - 1.0 - 8.0 - 32.0, card_top + 1.0 + 8.0, 32.0, 32.0),
-            Icon::Gear,
-            "Settings",
+        let paused = snap.phase == Phase::Focus && !snap.running;
+        f.nums(
+            R::new(PAD - 1.0, 32.0, 140.0, 48.0),
+            &view::popup_digits(snap, m.quick),
+            CLOCK,
+            if paused { G3 } else { G1 },
+            Align::Left,
         );
+        let mut buttons: Vec<(Hit, Icon, Kind, String)> = Vec::new();
+        match view::main_action_for(snap, m.quick) {
+            Some(a) => buttons.push((Hit::Main, glyph_icon(a.glyph), Kind::Primary, a.label)),
+            None => buttons.push((
+                Hit::Main,
+                Icon::Play,
+                Kind::Disabled,
+                view::MAIN_DISABLED_TITLE.to_string(),
+            )),
+        }
+        if view::popup_shows_stop(snap) {
+            let tip = if snap.phase == Phase::Overtime {
+                "Stop: log this focus and skip the break"
+            } else {
+                "Stop"
+            };
+            buttons.push((Hit::Stop, Icon::Stop, Kind::Normal, tip.to_string()));
+        }
+        buttons.push((Hit::Gear, Icon::Gear, Kind::Quiet, "Settings".to_string()));
+        let mut x = POPUP_W - 12.0 - buttons.len() as f32 * 34.0 + 2.0;
+        for (hit, icon, kind, tip) in buttons {
+            self.icon_button(f, hit, R::new(x, 40.0, 32.0, 32.0), icon, kind, &tip);
+            x += 34.0;
+        }
+    }
 
-        let sy = card_bottom + GAP;
-        let col = (WIDTH - 2.0 * PAD) / 4.0;
-        let values = [
+    fn section(f: &mut Frame, y: f32, title: &str) -> f32 {
+        f.text(R::new(PAD, y + 10.0, 200.0, 16.0), title, F12_600, G3, Align::Left);
+        y + 30.0
+    }
+
+    fn settings(&self, gfx: &Gfx, m: &Model, f: &mut Frame, version: &str) {
+        let snap = &m.snapshot;
+        let w = SETTINGS_W;
+        f.width = w;
+        let r_edge = w - PAD;
+
+        self.icon_button(f, Hit::Back, R::new(6.0, 5.0, 32.0, 32.0), Icon::Back, Kind::Normal, "Back (Esc)");
+        f.text(R::new(42.0, 0.0, 120.0, 42.0), "Settings", F14_600, G1, Align::Left);
+        match view::settings_timer(snap, m.quick) {
+            Some(t) => f.nums(R::new(r_edge - 130.0, 0.0, 130.0, 42.0), &t, F12, G3, Align::Right),
+            None => f.text(
+                R::new(r_edge - 130.0, 0.0, 130.0, 42.0),
+                &format!("focusdot v{version}"),
+                F12,
+                G4,
+                Align::Right,
+            ),
+        }
+        let mut y = 42.0;
+
+        // Focus history.
+        y = Self::section(f, y, "Focus history");
+        let col = (w - 2.0 * PAD) / 4.0;
+        let stats = [
             (view::stat_focus_today_value(m.stats.focus_minutes_today), "Today"),
-            (
-                view::stat_period_minutes_value(m.stats.focus_minutes_this_week),
-                "Week",
-            ),
-            (
-                view::stat_period_minutes_value(m.stats.focus_minutes_this_month),
-                "Month",
-            ),
+            (view::stat_period_minutes_value(m.stats.focus_minutes_this_week), "Week"),
+            (view::stat_period_minutes_value(m.stats.focus_minutes_this_month), "Month"),
             (view::stat_streak_value(m.stats.current_streak_days), "Streak"),
         ];
-        for (i, (value, label)) in values.iter().enumerate() {
-            let x = PAD + col * i as f32;
-            if i > 0 {
-                f.rect(R::new(x, sy, 1.0, 24.0 + 2.0 + L12), 0.0, Some(LINE_SOFT), None);
+        for (i, (value, label)) in stats.iter().enumerate() {
+            let x = PAD + i as f32 * col;
+            f.nums(R::new(x, y + 4.0, col, 22.0), value, STAT, G1, Align::Left);
+            f.text(R::new(x, y + 26.0, col, 16.0), label, F12, G3, Align::Left);
+        }
+        f.add(
+            Hit::Streak,
+            R::new(PAD + 3.0 * col, y + 4.0, col, 38.0),
+            0.0,
+            Some("Consecutive days with at least one focus session".to_string()),
+        );
+        y += 48.0;
+        let row = R::new(8.0, y, w - 16.0, ROW);
+        let armed = self.reset_armed;
+        if armed {
+            f.rect(row, 4.0, Some(alpha(NOW, 0.16)), None);
+        } else if self.hovered(Hit::Reset) {
+            f.rect(row, 4.0, Some(HOVER), None);
+        }
+        let (left, right, lc, rc) = if armed {
+            ("Delete all history?", "Delete", NOW, NOW)
+        } else {
+            ("Reset history", "Reset", G3, G2)
+        };
+        f.text(R::new(PAD, y, 200.0, ROW), left, F14, lc, Align::Left);
+        f.text(R::new(r_edge - 80.0, y, 80.0, ROW), right, F12_600, rc, Align::Right);
+        let tip = if armed {
+            "Click again to delete all focus history"
+        } else {
+            "Deletes every logged session."
+        };
+        f.add(Hit::Reset, row, 4.0, Some(tip.to_string()));
+        y += ROW + 8.0;
+        f.line(y, w);
+        y += 1.0;
+
+        // Presets.
+        y = Self::section(f, y, "Presets");
+        for p in m.presets {
+            y = self.preset_row(gfx, m, f, p, y);
+        }
+        if self.form_open {
+            y = self.form(gfx, m, f, y);
+        } else {
+            let row = R::new(8.0, y, w - 16.0, ROW);
+            if self.hovered(Hit::AddPreset) {
+                f.rect(row, 4.0, Some(HOVER), None);
             }
-            f.nums(R::new(x + 16.0, sy, col - 32.0, 24.0), value, STAT, TEXT, Align::Left);
-            f.text(R::new(x + 16.0, sy + 26.0, col - 32.0, L12), label, F12, DIM, Align::Left);
+            let c = if self.hovered(Hit::AddPreset) { G2 } else { G3 };
+            f.icon(Icon::Plus, R::new(PAD, y + 11.0, 14.0, 14.0), c);
+            f.text(R::new(PAD + 24.0, y, 200.0, ROW), "Add preset", F14, c, Align::Left);
+            f.add(Hit::AddPreset, row, 4.0, None);
+            y += ROW;
         }
-        f.targets.push(Target {
-            hit: Hit::Streak,
-            r: R::new(PAD + col * 3.0, sy, col, 24.0 + 2.0 + L12),
-            radius: 0.0,
-            tip: Some("Consecutive days with at least one focus session".to_string()),
-        });
-        sy + 24.0 + 2.0 + L12 + 4.0
-    }
-
-    fn switch(&self, f: &mut Frame, r: R, t: f32, acc: Color, on_acc: Color) {
-        f.rect(r, 10.0, Some(mix(TRACK, acc, t)), Some(mix(LINE, acc, t)));
-        f.prims.push(Prim::Circle {
-            cx: r.l + 3.0 + 20.0 * t + 7.0,
-            cy: r.t + 10.0,
-            radius: 7.0,
-            fill: mix(TEXT, on_acc, t),
-        });
-    }
-
-    fn settings(&self, gfx: &Gfx, m: &Model, f: &mut Frame, version: &str) -> f32 {
-        let snap = &m.snapshot;
-        let (acc, on_acc, _) = accent(snap);
-        let (l, r) = (PAD, WIDTH - PAD);
-        let mut y = PAD;
-
-        self.icon_button(f, Hit::Back, R::new(l, y, 32.0, 32.0), Icon::Back, "Back (Esc)");
-        f.text(R::new(l + 40.0, y, 200.0, 32.0), "Settings", F14_600, TEXT, Align::Left);
-        if let Some(t) = view::settings_timer(snap, m.quick) {
-            f.nums(R::new(r - 200.0, y, 200.0, 32.0), &t, HEAD_TIMER, MUTED, Align::Right);
+        if !self.form_open && !self.form_error.is_empty() {
+            for line in wrap(gfx, F12, &self.form_error, w - 2.0 * PAD) {
+                f.text(R::new(PAD, y, w - 2.0 * PAD, 16.0), &line, F12, NOW, Align::Left);
+                y += 16.0;
+            }
         }
-        y += 32.0 + GAP;
+        y += 8.0;
+        f.line(y, w);
+        y += 1.0;
 
+        // Behavior.
+        y = Self::section(f, y, "Behavior");
         let rows: [(&str, Option<&str>, bool); 4] = [
             (
-                "Auto-start next focus after break",
-                None,
+                "Auto-start next focus",
+                Some("Start the next focus when a break ends"),
                 m.settings.auto_start_next_focus_after_break,
             ),
             (
@@ -696,309 +601,177 @@ impl Ui {
                 m.settings.overtime_tracking_enabled,
             ),
             ("Notifications", None, m.settings.notifications_enabled),
-            ("Launch on Windows startup", None, m.autostart),
+            ("Launch at startup", Some("Launch on Windows startup"), m.autostart),
         ];
-        let heights: Vec<f32> = rows
-            .iter()
-            .enumerate()
-            .map(|(i, (_, hint, _))| {
-                let content = 24.0 + L14 + hint.map_or(0.0, |_| 2.0 + L12);
-                let border = if i < rows.len() - 1 { 1.0 } else { 0.0 };
-                (content + border).max(48.0)
-            })
-            .collect();
-        let list_h = 2.0 + heights.iter().sum::<f32>();
-        let list = R::new(l, y, r - l, list_h);
-        f.rect(list, 8.0, Some(TOGGLE_BG), None);
-        let mut ry = y + 1.0;
-        for (i, ((label, hint, _), h)) in rows.iter().zip(&heights).enumerate() {
-            let hit = Hit::Toggle(i);
-            let row = R::new(l + 1.0, ry, r - l - 2.0, *h);
-            if self.hovered(hit) {
-                let radius = if i == 0 || i == rows.len() - 1 { 7.0 } else { 0.0 };
-                f.rect(row, radius, Some(SURFACE2), None);
-                if radius > 0.0 {
-                    let half = if i == 0 {
-                        R::new(row.l, row.t + h / 2.0, row.w(), h / 2.0)
-                    } else {
-                        R::new(row.l, row.t, row.w(), h / 2.0)
-                    };
-                    f.rect(half, 0.0, Some(SURFACE2), None);
-                }
+        for (i, (label, tip, _)) in rows.iter().enumerate() {
+            let row = R::new(8.0, y, w - 16.0, ROW);
+            if self.hovered(Hit::Toggle(i)) {
+                f.rect(row, 4.0, Some(HOVER), None);
             }
-            let text_h = L14 + hint.map_or(0.0, |_| 2.0 + L12);
-            let border = if i < rows.len() - 1 { 1.0 } else { 0.0 };
-            let ty = ry + (h - border - text_h) / 2.0;
-            f.text(R::new(l + 17.0, ty, 290.0, L14), label, F14, TEXT, Align::Left);
-            if let Some(hint) = hint {
-                f.text(R::new(l + 17.0, ty + L14 + 2.0, 300.0, L12), hint, F12, MUTED, Align::Left);
-            }
-            let sr = R::new(r - 1.0 - 16.0 - 40.0, ry + (h - border - 20.0) / 2.0, 40.0, 20.0);
-            self.switch(f, sr, self.anim.switches[i].value(self.anim.now), acc, on_acc);
-            if border > 0.0 {
-                f.rect(R::new(l + 1.0, ry + h - 1.0, r - l - 2.0, 1.0), 0.0, Some(LINE_SOFT), None);
-            }
-            f.add(hit, row, if i == 0 || i == 3 { 7.0 } else { 0.0 }, None);
-            ry += h;
+            f.text(R::new(PAD, y, 200.0, ROW), label, F14, G1, Align::Left);
+            let t = self.anim.switches[i].value(self.anim.now);
+            Self::switch(f, R::new(r_edge - 40.0, y + 8.0, 40.0, 20.0), t);
+            f.add(Hit::Toggle(i), row, 4.0, tip.map(str::to_string));
+            y += ROW;
         }
-        f.rect(list, 8.0, None, Some(LINE_SOFT));
-        y += list_h + GAP;
-
-        let row_h = 24.0 + L14 + 2.0 + L12;
-        let list2 = R::new(l, y, r - l, row_h + 2.0);
-        f.rect(list2, 8.0, Some(TOGGLE_BG), None);
-        let reset_row = R::new(l + 1.0, y + 1.0, r - l - 2.0, row_h);
-        f.targets.push(Target {
-            hit: Hit::ResetRow,
-            r: reset_row,
-            radius: 7.0,
-            tip: None,
-        });
-        if matches!(self.hover, Some(Hit::Reset | Hit::ResetRow)) {
-            f.rect(reset_row, 7.0, Some(SURFACE2), None);
-        }
-        let ty = y + 1.0 + 12.0;
-        f.text(R::new(l + 17.0, ty, 250.0, L14), "Reset focus history", F14, TEXT, Align::Left);
-        f.text(
-            R::new(l + 17.0, ty + L14 + 2.0, 250.0, L12),
-            "Deletes every logged session.",
-            F12,
-            MUTED,
-            Align::Left,
-        );
-        let (reset_label, reset_tip) = if self.reset_armed {
-            ("Delete all history?", "Click again to delete all focus history")
-        } else {
-            ("Reset", "Delete all focus history")
-        };
-        let rw = gfx.measure(F14, reset_label) + 16.0;
-        let rh = 12.0 + L14;
-        let rr = R::new(
-            r - 1.0 - 16.0 - rw,
-            y + 1.0 + (row_h - rh) / 2.0 + self.down(Hit::Reset),
-            rw,
-            rh,
-        );
-        if self.reset_armed {
-            f.rect(rr, 4.0, Some(alpha(DANGER, 0.15)), None);
-        }
-        f.text(rr, reset_label, F14, DANGER, Align::Center);
-        f.add(
-            Hit::Reset,
-            R::new(rr.l, rr.t - self.down(Hit::Reset), rw, rh),
-            4.0,
-            Some(reset_tip.to_string()),
-        );
-        f.rect(list2, 8.0, None, Some(LINE_SOFT));
-        y += row_h + 2.0 + GAP;
-
-        y = self.presets_card(gfx, m, f, y, acc, on_acc);
-        y += GAP;
-        f.text(R::new(l, y, r - l, L12 + 0.8), &format!("focusdot v{version}"), F12, DIM, Align::Center);
-        y + L12 + 0.8
+        f.height = y + 8.0;
     }
 
-    fn presets_card(&self, gfx: &Gfx, m: &Model, f: &mut Frame, top: f32, acc: Color, on_acc: Color) -> f32 {
-        let (l, r) = (PAD, WIDTH - PAD);
-        let head_h = if self.presets_open { 37.6 } else { 41.6 };
-        let card_index = f.prims.len();
-        let head = R::new(l + 1.0, top + 1.0, r - l - 2.0, head_h);
-        if self.hovered(Hit::PresetsHeader) {
-            f.rect(head, 11.0, Some(SURFACE2), None);
-            if self.presets_open {
-                f.rect(R::new(head.l, head.t + 12.0, head.w(), head_h - 12.0), 0.0, Some(SURFACE2), None);
-            }
-        }
-        f.text(R::new(l + 17.0, top + 1.0 + 12.0, 200.0, 17.6), "Presets", F12_600, MUTED, Align::Left);
-        f.prims.push(Prim::Icon {
-            icon: Icon::Chevron,
-            r: R::new(r - 1.0 - 16.0 - 14.0, top + 1.0 + 12.0 + 1.8, 14.0, 14.0),
-            color: MUTED,
-            rotate: 180.0 * self.anim.chevron.value(self.anim.now),
+    /// Windows 11 toggle: an outlined track with a small thumb when off, an accent track
+    /// with a larger black thumb when on.
+    fn switch(f: &mut Frame, r: R, t: f32) {
+        let fill = alpha(ACCENT, t);
+        f.rect(r, 10.0, Some(fill), Some(mix(G2, ACCENT, t)));
+        let radius = 6.0 + t;
+        f.prims.push(Prim::Circle {
+            cx: r.l + 9.0 + 20.0 * t,
+            cy: r.t + 10.0,
+            radius,
+            fill: mix(G2, BLACK, t),
         });
-        f.add(Hit::PresetsHeader, head, 11.0, None);
-        let mut y = top + 1.0 + head_h;
-
-        if self.presets_open {
-            let (bl, br) = (l + 1.0 + 16.0, r - 1.0 - 16.0);
-            for (i, p) in m.presets.iter().enumerate() {
-                y = self.preset_row(gfx, f, p, bl, br, y, i + 1 == m.presets.len(), acc);
-            }
-            if !m.presets.is_empty() {
-                y += GAP;
-            }
-            y = self.form(gfx, f, bl, br, y, acc, on_acc);
-            if !self.form_error.is_empty() {
-                y += GAP + 4.0;
-                f.text(R::new(bl, y, br - bl, L12), &self.form_error, F12, DANGER, Align::Left);
-                y += L12;
-            }
-            y += 16.0;
-        }
-        let bottom = y + 1.0;
-        f.prims.insert(
-            card_index,
-            Prim::Rect {
-                r: R::new(l, top, r - l, bottom - top),
-                radius: 12.0,
-                fill: Some(SURFACE),
-                stroke: Some(LINE_SOFT),
-            },
-        );
-        bottom
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn preset_row(&self, gfx: &Gfx, f: &mut Frame, p: &Preset, l: f32, r: f32, top: f32, last: bool, acc: Color) -> f32 {
-        let confirming = self.confirming.contains(&p.id);
-        let editing = self.editing.as_ref().is_some_and(|e| e.id == p.id);
-        let meta_h = L14 + 2.0 + L12;
-        let line_h = if confirming { meta_h + 4.0 + 25.0 } else { meta_h.max(32.0) };
-        let h = (16.0 + line_h).max(48.0);
-        let border = if last { 0.0 } else { 1.0 };
-        let row = R::new(l, top, r - l, h + border);
-        f.targets.push(Target {
-            hit: Hit::Row(p.id),
-            r: row,
-            radius: 0.0,
-            tip: None,
-        });
-        let hot = self.hover.is_some_and(|hv| match hv {
-            Hit::Row(id) | Hit::Edit(id) | Hit::Delete(id) | Hit::ConfirmDelete(id) | Hit::CancelDelete(id) => id == p.id,
-            _ => false,
-        });
-        let focus_within = self.focus.is_some_and(|fh| match fh {
-            Hit::Edit(id) | Hit::Delete(id) | Hit::ConfirmDelete(id) | Hit::CancelDelete(id) => id == p.id,
-            _ => false,
-        });
-        let meta_top = top + 8.0 + if confirming { 0.0 } else { (line_h - meta_h) / 2.0 };
-        f.text(
-            R::new(l + 4.0, meta_top, r - l - 4.0 - if confirming { 0.0 } else { 80.0 }, L14),
-            &p.name,
-            F14_500,
-            if editing { acc } else { TEXT },
-            Align::Left,
-        );
-        f.text(
-            R::new(l + 4.0, meta_top + L14 + 2.0, r - l - 84.0, L12),
-            &view::preset_detail(p),
-            F12,
-            MUTED,
-            Align::Left,
-        );
-        if confirming {
-            let ay = top + 8.0 + meta_h + 4.0;
-            let cancel_w = gfx.measure(F13, "Cancel");
-            let del_w = gfx.measure(F13, "Delete") + 12.0;
+    fn preset_row(&self, gfx: &Gfx, m: &Model, f: &mut Frame, p: &Preset, y: f32) -> f32 {
+        let w = SETTINGS_W;
+        let r_edge = w - PAD;
+        let row = R::new(8.0, y, w - 16.0, ROW);
+        if self.confirming.contains(&p.id) {
             let q = format!("Delete \"{}\"?", p.name);
-            let q_w = gfx.measure(F13, &q).min(r - l - cancel_w - del_w - 24.0);
-            let cx = r - cancel_w;
-            let dx = cx - 8.0 - del_w;
-            let qx = dx - 8.0 - q_w;
-            f.text(R::new(qx, ay, q_w, 25.0), &q, F13, MUTED, Align::Left);
-            let dr = R::new(dx, ay + self.down(Hit::ConfirmDelete(p.id)), del_w, 25.0);
-            f.text(dr, "Delete", F13, DANGER, Align::Center);
-            f.add(Hit::ConfirmDelete(p.id), R::new(dx, ay, del_w, 25.0), 4.0, None);
-            let c_hot = self.hovered(Hit::CancelDelete(p.id));
-            f.text(R::new(cx, ay, cancel_w, 25.0), "Cancel", F13, if c_hot { TEXT } else { MUTED }, Align::Left);
-            f.add(Hit::CancelDelete(p.id), R::new(cx, ay, cancel_w, 25.0), 0.0, None);
-        } else {
-            let op = if hot || editing || focus_within { 1.0 } else { 0.6 };
-            let by = top + 8.0 + (line_h - 32.0) / 2.0;
-            let er = R::new(r - 68.0, by, 32.0, 32.0);
-            let dr = R::new(r - 32.0, by, 32.0, 32.0);
-            for (hit, br, icon, tip) in [
-                (Hit::Edit(p.id), er, Icon::Edit, "Edit preset"),
-                (Hit::Delete(p.id), dr, Icon::Delete, "Delete preset"),
+            let cancel_w = gfx.measure(F12_600, "Cancel") + 16.0;
+            let del_w = gfx.measure(F12_600, "Delete") + 16.0;
+            let cancel = R::new(r_edge - cancel_w + 8.0, y + 4.0, cancel_w, 28.0);
+            let del = R::new(cancel.l - del_w, y + 4.0, del_w, 28.0);
+            f.text(R::new(PAD, y, del.l - PAD - 4.0, ROW), &q, F14, NOW, Align::Left);
+            for (hit, r, label, c) in [
+                (Hit::ConfirmDelete(p.id), del, "Delete", NOW),
+                (Hit::CancelDelete(p.id), cancel, "Cancel", G2),
             ] {
-                let bh = self.hovered(hit);
-                let color = match (bh, icon) {
-                    (true, Icon::Delete) => {
-                        f.rect(br, 4.0, Some(alpha(DANGER, 0.15 * op)), None);
-                        DANGER
-                    }
-                    (true, _) => {
-                        f.rect(br, 4.0, Some(alpha(SURFACE3, op)), None);
-                        TEXT
-                    }
-                    _ => MUTED,
-                };
-                f.icon(icon, R::new(br.l + 9.0, br.t + 9.0, 14.0, 14.0), alpha(color, op));
-                f.add(hit, br, 4.0, Some(tip.to_string()));
+                if self.hovered(hit) {
+                    f.rect(r, 4.0, Some(HOVER), None);
+                }
+                f.text(r, label, F12_600, c, Align::Center);
+                f.add(hit, r, 4.0, None);
             }
+            return y + ROW;
         }
-        if !last {
-            f.rect(R::new(l, top + h, r - l, 1.0), 0.0, Some(LINE_SOFT), None);
+        let editing = self.editing.as_ref().is_some_and(|e| e.id == p.id);
+        let row_hot = [Hit::Select(p.id), Hit::Edit(p.id), Hit::Delete(p.id)]
+            .iter()
+            .any(|h| self.hovered(*h));
+        if row_hot {
+            f.rect(row, 4.0, Some(HOVER), None);
         }
-        top + h + border
+        let selected = m.quick.is_some_and(|q| q.id == p.id);
+        if selected {
+            f.icon(Icon::Tick, R::new(PAD, y + 11.0, 14.0, 14.0), G2);
+        }
+        f.text(
+            R::new(PAD + 24.0, y, 150.0, ROW),
+            &p.name,
+            F14,
+            if editing { ACCENT } else { G1 },
+            Align::Left,
+        );
+        f.add(
+            Hit::Select(p.id),
+            row,
+            4.0,
+            Some(format!("Use {}: {}m focus / {}m break", p.name, p.focus_minutes, p.break_minutes)),
+        );
+        if row_hot || self.focus.is_some_and(|h| h == Hit::Edit(p.id) || h == Hit::Delete(p.id)) {
+            let del = R::new(r_edge - 28.0 + 4.0, y + 4.0, 28.0, 28.0);
+            let edit = R::new(del.l - 30.0, y + 4.0, 28.0, 28.0);
+            self.icon_button(f, Hit::Edit(p.id), edit, Icon::Edit, Kind::Normal, "Edit preset");
+            self.icon_button(f, Hit::Delete(p.id), del, Icon::Delete, Kind::Normal, "Delete preset");
+        } else {
+            f.nums(
+                R::new(r_edge - 110.0, y, 110.0, ROW),
+                &view::preset_lengths(p),
+                F12,
+                G3,
+                Align::Right,
+            );
+        }
+        y + ROW
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn form(&self, gfx: &Gfx, f: &mut Frame, l: f32, r: f32, top: f32, acc: Color, on_acc: Color) -> f32 {
-        let box_r = |y: f32, h: f32| R::new(l, y, r - l, h);
-        let inner_l = l + 13.0;
-        let inner_r = r - 13.0;
-        let mut y = top + 13.0;
+    /// A labelled text box; `at` gives its left, top and width.
+    fn input(&self, gfx: &Gfx, m: &Model, f: &mut Frame, idx: usize, label: &str, at: R) {
+        let (x, y, w) = (at.l, at.t, at.w());
+        f.text(R::new(x, y, w, 16.0), label, F12, G3, Align::Left);
+        let r = R::new(x, y + 20.0, w, 32.0);
+        let focused = self.focused_field == Some(idx);
+        let hot = self.hovered(Hit::Field(idx));
+        f.rect(r, 4.0, Some(if hot && !focused { HOVER } else { INPUT }), Some(STROKE));
+        if focused {
+            f.rect(R::new(r.l + 1.0, r.b - 2.0, r.w() - 2.0, 2.0), 1.0, Some(ACCENT), None);
+        }
+        let field = &m.fields[idx];
+        let tx = r.l + 10.0;
+        let tw = r.w() - 20.0;
+        if focused && field.sel.0 != field.sel.1 {
+            let (a, b) = (field.sel.0.min(field.sel.1), field.sel.0.max(field.sel.1));
+            let xa = gfx.measure(F14, &prefix16(&field.text, a));
+            let xb = gfx.measure(F14, &prefix16(&field.text, b));
+            let (xa, xb) = (xa.min(tw), xb.min(tw));
+            f.rect(R::new(tx + xa, r.t + 7.0, (xb - xa).max(1.0), 18.0), 0.0, Some(alpha(ACCENT, 0.4)), None);
+        }
+        if field.text.is_empty() && idx == NAME {
+            f.text(R::new(tx, r.t, tw, 32.0), "Deep work", F14, G4, Align::Left);
+        } else {
+            f.text(R::new(tx, r.t, tw, 32.0), &field.text, F14, G1, Align::Left);
+        }
+        if focused {
+            let cx = gfx.measure(F14, &prefix16(&field.text, field.sel.1)).min(tw);
+            f.rect(R::new(tx + cx, r.t + 7.0, 1.0, 18.0), 0.0, Some(G1), None);
+        }
+        f.add(Hit::Field(idx), r, 4.0, None);
+    }
+
+    /// New preset or Edit <name>: name, three numbers, Save and Cancel, the error below.
+    fn form(&self, gfx: &Gfx, m: &Model, f: &mut Frame, top: f32) -> f32 {
+        let (l, r) = (PAD, SETTINGS_W - PAD);
+        let mut y = top + 4.0;
         let title = match &self.editing {
             Some(p) => format!("Edit {}", p.name),
             None => "New preset".to_string(),
         };
-        f.text(R::new(inner_l, y, inner_r - inner_l, L12), &title, F12_600, MUTED, Align::Left);
-        y += L12 + 8.0;
-        let field = |f: &mut Frame, idx: usize, label: &str, x: f32, w: f32, y: f32| {
-            f.text(R::new(x, y, w, L12), label, F12_500, MUTED, Align::Left);
-            let ir = R::new(x, y + L12 + 4.0, w, 32.0);
-            let focused = self.focused_field == Some(idx);
-            let hot = self.hovered(Hit::Field(idx));
-            let border = if focused {
-                alpha(acc, 0.6)
-            } else if hot {
-                LINE
-            } else {
-                LINE_SOFT
-            };
-            let bg = if focused { INPUT_FOCUS_BG } else { INPUT_BG };
-            f.rect(ir, 4.0, Some(bg), Some(border));
-            f.fields[idx] = Some(ir);
-            f.add(Hit::Field(idx), ir, 4.0, None);
-        };
-        field(f, NAME, "Name", inner_l, inner_r - inner_l, y);
-        y += L12 + 4.0 + 32.0 + 8.0;
-        let col = (inner_r - inner_l - 24.0) / 3.0;
+        f.text(R::new(l, y, r - l, 20.0), &title, F14_600, G1, Align::Left);
+        y += 26.0;
+        self.input(gfx, m, f, NAME, "Name", R::new(l, y, r - l, 0.0));
+        y += 60.0;
+        let col = (r - l - 16.0) / 3.0;
         for (i, (idx, label)) in [(FOCUS_MIN, "Focus (min)"), (BREAK_MIN, "Break (min)"), (CYCLES, "Cycles")]
             .iter()
             .enumerate()
         {
-            field(f, *idx, label, inner_l + i as f32 * (col + 12.0), col, y);
+            self.input(gfx, m, f, *idx, label, R::new(l + i as f32 * (col + 8.0), y, col, 0.0));
         }
-        y += L12 + 4.0 + 32.0 + 8.0 + 4.0;
-
-        let submit = if self.editing.is_some() { "Save" } else { "Save preset" };
-        let sw = gfx.measure(F14_600, submit) + 26.0;
-        let mut x = inner_r;
-        if self.editing.is_some() {
-            let cw = gfx.measure(F14_500, "Cancel");
-            x -= cw;
-            let hot = self.hovered(Hit::CancelEdit);
-            let cr = R::new(x, y + self.down(Hit::CancelEdit), cw, 32.0);
-            f.text(cr, "Cancel", F14_500, if hot { TEXT } else { MUTED }, Align::Left);
-            f.add(Hit::CancelEdit, R::new(x, y, cw, 32.0), 4.0, None);
-            x -= 8.0;
+        y += 62.0;
+        let bw = (r - l - 8.0) / 2.0;
+        let save = R::new(l, y, bw, 32.0);
+        let cancel = R::new(l + bw + 8.0, y, bw, 32.0);
+        let save_fill = if self.hovered(Hit::Submit) || self.down(Hit::Submit) {
+            mix(ACCENT, G1, 0.12)
+        } else {
+            ACCENT
+        };
+        f.rect(save, 4.0, Some(save_fill), None);
+        let label = if self.editing.is_some() { "Save" } else { "Save preset" };
+        f.text(save, label, F14_600, BLACK, Align::Center);
+        f.add(Hit::Submit, save, 4.0, None);
+        let cfill = if self.hovered(Hit::CancelEdit) { PRESS_HOT } else { PRESS };
+        f.rect(cancel, 4.0, Some(cfill), None);
+        f.text(cancel, "Cancel", F14, G1, Align::Center);
+        f.add(Hit::CancelEdit, cancel, 4.0, None);
+        y += 40.0;
+        if !self.form_error.is_empty() {
+            for line in wrap(gfx, F12, &self.form_error, r - l) {
+                f.text(R::new(l, y, r - l, 16.0), &line, F12, NOW, Align::Left);
+                y += 16.0;
+            }
+            y += 4.0;
         }
-        x -= sw;
-        let sr = R::new(x, y + self.down(Hit::Submit), sw, 32.0);
-        let fill = if self.hovered(Hit::Submit) { brighten(acc, 1.08) } else { acc };
-        f.rect(sr, 8.0, Some(fill), None);
-        f.text(sr, submit, F14_600, on_acc, Align::Center);
-        // The submit button sits before Cancel in the tab order, as in the DOM.
-        let cancel_pos = f.order.iter().position(|h| *h == Hit::CancelEdit);
-        f.add(Hit::Submit, R::new(x, y, sw, 32.0), 8.0, None);
-        if let Some(pos) = cancel_pos {
-            let submit = f.order.pop().unwrap_or(Hit::Submit);
-            f.order.insert(pos, submit);
-        }
-        y += 32.0 + 13.0;
-        f.rect(box_r(top, y - top), 8.0, None, Some(LINE_SOFT));
         y
     }
 }

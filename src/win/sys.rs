@@ -94,12 +94,6 @@ pub fn light_taskbar() -> bool {
     reg_dword(PERSONALIZE, "SystemUsesLightTheme").is_some_and(|v| v != 0)
 }
 
-/// Whether apps use the light theme (`AppsUseLightTheme`): drives the title bar colour, as the
-/// Tauri window followed the system theme.
-pub fn light_apps() -> bool {
-    reg_dword(PERSONALIZE, "AppsUseLightTheme").is_some_and(|v| v != 0)
-}
-
 /// Autostart as tauri-plugin-autostart (auto-launch 0.5) saw it: the Run value exists and Task
 /// Manager has not disabled it (StartupApproved missing or its last 8 bytes zero).
 pub fn autostart_enabled() -> bool {
@@ -310,7 +304,11 @@ fn screen_of(mon: HMONITOR) -> Screen {
 
 /// The monitor under the cursor (the one holding the tray icon).
 pub fn screen_under_cursor() -> Screen {
-    let (x, y) = cursor();
+    screen_at(cursor())
+}
+
+/// The monitor holding a screen point.
+pub fn screen_at((x, y): (i32, i32)) -> Screen {
     screen_of(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) })
 }
 
