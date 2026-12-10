@@ -40,9 +40,29 @@ pub fn tray_look(snapshot: &TimerSnapshot, light_taskbar: bool) -> TrayLook {
     }
 }
 
-/// Anti-aliased coverage (0..=1) of a disk of `radius` at distance `dist` from its centre.
-fn disk_coverage(dist: f32, radius: f32) -> f32 {
-    (radius - dist + 0.5).clamp(0.0, 1.0)
+/// Coverage (0..=1) of each pixel by the annulus `inner..=outer` centred on the icon, with
+/// 8x8 supersampling. Same sampling as Glance's tray icon (`glance/src/icon.rs`).
+fn coverage(size: u32, inner: f32, outer: f32) -> Vec<f32> {
+    const N: u32 = 8;
+    let c = size as f32 / 2.0;
+    let mut out = vec![0.0; (size * size) as usize];
+    for py in 0..size {
+        for px in 0..size {
+            let mut hits = 0;
+            for sy in 0..N {
+                for sx in 0..N {
+                    let x = px as f32 + (sx as f32 + 0.5) / N as f32;
+                    let y = py as f32 + (sy as f32 + 0.5) / N as f32;
+                    let d = ((x - c).powi(2) + (y - c).powi(2)).sqrt();
+                    if (inner..=outer).contains(&d) {
+                        hits += 1;
+                    }
+                }
+            }
+            out[(py * size + px) as usize] = hits as f32 / (N * N) as f32;
+        }
+    }
+    out
 }
 
 fn darken(c: Rgb, factor: f32) -> Rgb {
@@ -50,58 +70,55 @@ fn darken(c: Rgb, factor: f32) -> Rgb {
     (f(c.0), f(c.1), f(c.2))
 }
 
-/// Straight (not premultiplied) RGBA icon of `size` x `size` pixels, drawn at its final size
-/// so Windows does not rescale (and blur) it. A ring is about 1/8 of the size thick; on a
-/// light taskbar filled disks get a 1 px darker edge so they do not bleed into the background.
+/// Outer radius and stroke of the tray circle, in pixels: the exact values of Glance's tray
+/// icon, so both look the same size and weight (12 px wide with a 1 px ring at 16 px).
+pub fn tray_circle(size: u32) -> (f32, f32) {
+    let k = size as f32 / 16.0;
+    ((6.0 * k).round(), k.round().max(1.0))
+}
+
+/// Straight (not premultiplied) RGBA tray icon of `size` x `size` pixels, drawn at its final
+/// size so Windows does not rescale (and blur) it. On a light taskbar filled disks get a 1 px
+/// darker edge so they do not bleed into the background.
 pub fn render_icon(look: TrayLook, light_taskbar: bool, size: u32) -> Vec<u8> {
-    let n = size as usize;
-    let radius = size as f32 / 2.0 - 0.5;
-    let centre = (size as f32 - 1.0) / 2.0;
-    let stroke = (size as f32 / 8.0).max(1.5);
+    let (outer, stroke) = tray_circle(size);
+    paint(look, light_taskbar, size, outer, stroke)
+}
+
+fn paint(look: TrayLook, light_taskbar: bool, size: u32, outer: f32, stroke: f32) -> Vec<u8> {
+    let inner = if look.ring { outer - stroke } else { 0.0 };
+    let alpha = coverage(size, inner, outer);
+    let core = (!look.ring && light_taskbar).then(|| coverage(size, 0.0, outer - 1.0));
     let edge = darken(look.color, 0.7);
-    let mut buf = vec![0u8; n * n * 4];
-    for y in 0..n {
-        for x in 0..n {
-            let dx = x as f32 - centre;
-            let dy = y as f32 - centre;
-            let dist = (dx * dx + dy * dy).sqrt();
-            let outer = disk_coverage(dist, radius);
-            let (rgb, alpha) = if look.ring {
-                (look.color, outer - disk_coverage(dist, radius - stroke))
-            } else if light_taskbar {
-                let core = disk_coverage(dist, radius - 1.0);
-                let mix = |a: u8, b: u8| {
-                    (f32::from(a) * core + f32::from(b) * (1.0 - core)).round() as u8
-                };
-                let rgb = (
+    let mut buf = vec![0u8; alpha.len() * 4];
+    for (i, a) in alpha.iter().enumerate() {
+        let rgb = match &core {
+            Some(core) => {
+                let k = if *a > 0.0 { (core[i] / a).min(1.0) } else { 1.0 };
+                let mix = |c: u8, e: u8| (f32::from(c) * k + f32::from(e) * (1.0 - k)).round() as u8;
+                (
                     mix(look.color.0, edge.0),
                     mix(look.color.1, edge.1),
                     mix(look.color.2, edge.2),
-                );
-                (rgb, outer)
-            } else {
-                (look.color, outer)
-            };
-            let i = (y * n + x) * 4;
-            buf[i] = rgb.0;
-            buf[i + 1] = rgb.1;
-            buf[i + 2] = rgb.2;
-            buf[i + 3] = (alpha * 255.0).round() as u8;
-        }
+                )
+            }
+            None => look.color,
+        };
+        buf[i * 4] = rgb.0;
+        buf[i * 4 + 1] = rgb.1;
+        buf[i * 4 + 2] = rgb.2;
+        buf[i * 4 + 3] = (a * 255.0).round() as u8;
     }
     buf
 }
 
 /// Large idle dot for the window/taskbar icon (Windows scales small tray assets poorly).
 pub fn window_title_icon() -> Vec<u8> {
-    render_icon(
-        TrayLook {
-            color: WHITE,
-            ring: false,
-        },
-        false,
-        256,
-    )
+    let look = TrayLook {
+        color: WHITE,
+        ring: false,
+    };
+    paint(look, false, 256, 128.0, 0.0)
 }
 
 /// Physical pixel size of a tray icon for a monitor scale (16 px at 100%, 20 px at 125%).
@@ -295,8 +312,11 @@ mod tests {
             };
             let ring = render_icon(look, false, size);
             assert_eq!(ring.len(), (size * size * 4) as usize);
+            let (outer, _) = tray_circle(size);
+            let top = size / 2 - outer as u32;
             assert_eq!(pixel(&ring, size, size / 2, size / 2)[3], 0);
-            assert_eq!(pixel(&ring, size, size / 2, 1)[3], 255);
+            assert!(pixel(&ring, size, size / 2, top)[3] >= 200);
+            assert_eq!(pixel(&ring, size, size / 2, top - 1)[3], 0);
             assert_eq!(pixel(&ring, size, 0, 0)[3], 0);
 
             let disk = render_icon(
@@ -319,9 +339,30 @@ mod tests {
         };
         let dark = render_icon(look, false, 20);
         let light = render_icon(look, true, 20);
-        assert_eq!(pixel(&dark, 20, 10, 0)[..3], [43, 182, 115]);
-        assert!(pixel(&light, 20, 10, 0)[1] < 182);
+        assert_eq!(pixel(&dark, 20, 10, 2)[..3], [43, 182, 115]);
+        assert!(pixel(&light, 20, 10, 2)[1] < 182);
         assert_eq!(pixel(&light, 20, 10, 10), [43, 182, 115, 255]);
+    }
+
+    #[test]
+    fn tray_circle_matches_glance_at_every_scale() {
+        assert_eq!(tray_circle(16), (6.0, 1.0));
+        assert_eq!(tray_circle(20), (8.0, 1.0));
+        assert_eq!(tray_circle(24), (9.0, 2.0));
+        assert_eq!(tray_circle(32), (12.0, 2.0));
+    }
+
+    #[test]
+    fn ring_is_one_pixel_thick_at_100_percent() {
+        let look = TrayLook {
+            color: WHITE,
+            ring: true,
+        };
+        let ring = render_icon(look, false, 16);
+        let row: Vec<u8> = (0..16).map(|x| pixel(&ring, 16, x, 8)[3]).collect();
+        assert_eq!(row.iter().filter(|a| **a >= 128).count(), 2);
+        assert_eq!(pixel(&ring, 16, 1, 8)[3], 0);
+        assert!(pixel(&ring, 16, 3, 8)[3] < 32);
     }
 
     #[test]

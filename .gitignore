@@ -49,4 +49,5 @@ docs/
 !docs/
 docs/*
 !docs/rust-parity.md
+!docs/img/
 target/
