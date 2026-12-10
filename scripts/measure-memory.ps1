@@ -1,6 +1,6 @@
 # Prints working set and private bytes of focusdot.exe plus every child process (WebView2 for
-# the Tauri build), summed over the tree. Usage: scripts/measure-memory.ps1 [-Samples 5]
-param([int]$Samples = 5, [int]$IntervalMs = 1000, [string]$Name = "focusdot")
+# the Tauri build), summed over the tree. Usage: scripts/measure-memory.ps1 [-Samples 5] [-Id <pid>]
+param([int]$Samples = 5, [int]$IntervalMs = 1000, [string]$Name = "focusdot", [int]$Id = 0)
 $ErrorActionPreference = "Stop"
 
 function Get-Tree([int]$RootId, $All) {
@@ -17,7 +17,7 @@ function Get-Tree([int]$RootId, $All) {
     $ids
 }
 
-$root = Get-Process $Name -ErrorAction Stop | Select-Object -First 1
+$root = if ($Id) { Get-Process -Id $Id -ErrorAction Stop } else { Get-Process $Name -ErrorAction Stop | Select-Object -First 1 }
 $ws = @(); $priv = @(); $count = 0
 for ($i = 0; $i -lt $Samples; $i++) {
     $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId
