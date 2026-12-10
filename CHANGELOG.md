@@ -2,6 +2,18 @@
 
 All notable changes to focusdot are documented here. Releases follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Native rewrite**: focusdot is now a single Rust exe on Win32, Direct2D and DirectWrite instead of Tauri and WebView2. Same features, texts, shortcuts, settings and data files (read and written in place). Memory drops from about 350 MB working set and 145 MB private bytes (seven processes) to a few MB in one process.
+- **Thinner tray ring**: the tray circle uses the same diameter and stroke as Glance, 12 px wide with a 1 px ring at 100%.
+
+### Fixed
+
+- **No silent data loss**: a data file that cannot be read is kept as `<name>.corrupt-<time>` instead of being overwritten, and every save goes through a temp file.
+- **Never maximized**: Win+Up and snap requests no longer maximize the window.
+
 ## [0.1.11] - 2026-11-28
 
 ### Added

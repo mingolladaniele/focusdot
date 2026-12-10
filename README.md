@@ -29,7 +29,7 @@ Tray-first Pomodoro for Windows. Start a focus block, close the window, and keep
 | State at a glance | Tray icon color shows phase without opening a window |
 | Fast preset starts | Right-click tray: pick a preset or use the dashboard |
 | Motivation, not nagging | Short Windows toasts plus daily stats (minutes, sessions, streak) |
-| Your data, your machine | Everything under `%AppData%\FocusDot\` as JSON (local only) |
+| Your data, your machine | Everything under `%AppData%\com.focusdot.desktop\FocusDot\` as JSON (local only) |
 
 ---
 
@@ -38,7 +38,7 @@ Tray-first Pomodoro for Windows. Start a focus block, close the window, and keep
 - **Presets**: custom focus/break lengths, repeat cycles, optional auto-start of the next focus after break.
 - **Statistics**: sessions today, focus minutes today, streak, weekly totals (updates as you complete focus blocks).
 - **Tray-first UX**: left-click opens the dashboard; right-click has Settings, presets, and timer controls.
-- **Built with Tauri 2**: small footprint, native notifications, real Windows integration.
+- **Native Windows app**: one small Rust exe (Win32, Direct2D, DirectWrite), no WebView, a few MB of memory.
 
 ---
 
@@ -53,44 +53,29 @@ Tray-first Pomodoro for Windows. Start a focus block, close the window, and keep
 
 ## Developers
 
-Requires [Node.js](https://nodejs.org/) 20+, [Rust](https://rustup.rs/) stable, and [Tauri 2 Windows prerequisites](https://v2.tauri.app/start/prerequisites/) (WebView2, MSVC Build Tools).
+Requires [Rust](https://rustup.rs/) stable with the MSVC toolchain (Visual Studio Build Tools).
 
-### Local development (required workflow)
+| Goal | Command |
+|------|---------|
+| Run a debug build | `cargo run` |
+| Release exe | `cargo build --release` → `targeteleaseocusdot.exe` |
+| Tests and lint | `cargo test` and `cargo clippy --all-targets` |
+| Memory of the running app | `scripts\measure-memory.ps1` |
 
-The debug build does **not** bundle the UI. It loads the dashboard from the Vite dev server at `http://localhost:5173` (see `src-tauri/tauri.conf.json` → `devUrl`).
+`src/` holds the platform independent logic (timer, presets, history, stats, tray and view models, all unit tested); `src/win/` is the Windows shell (tray, window, Direct2D drawing, registry, toasts). `docs/rust-parity.md` lists every behaviour carried over from the Tauri build 0.1.11.
 
-**Do not double-click or run `src-tauri\target\debug\focusdot.exe` by itself.** Without Vite running, the window title shows "focusdot" but the content area stays blank/black.
+### Trying the native build on a machine with the MSI installed
 
-From the repo root:
-
-```bash
-npm install
-npm run tauri dev
-```
-
-Keep that terminal open. Vite starts first, then Tauri launches the app. Left-click the tray icon to open the dashboard (the main window starts hidden).
-
-To stop: `Ctrl+C` in the dev terminal.
+`scripts\install.ps1` builds the release exe, backs up the data folder to `Documentsackups`, copies the exe to `%LOCALAPPDATA%\Programsocusdot-rs`, stops the running focusdot and starts the new one. It changes the startup entry only if *Launch on Windows startup* is on, and saves the old value. `scriptsollback.ps1` restores that value and starts the MSI build again. Both builds use the same data files. Keep the MSI installed: its Start menu shortcut is what lets Windows show focusdot notifications.
 
 ### Testing with a throwaway profile
 
 Set `FOCUSDOT_DATA_DIR` to keep test sessions out of your real stats. focusdot then reads and writes `history.json`, `presets.json` and `settings.json` in that folder instead of AppData. Quit the running focusdot first, because single-instance mode hands a second launch over to the instance that is already open.
 
 ```powershell
-$env:FOCUSDOT_DATA_DIR = "$env:TEMP\focusdot-test"
-& "C:\Program Files\focusdot\focusdot.exe"
+$env:FOCUSDOT_DATA_DIR = "$env:TEMPocusdot-test"
+cargo run
 ```
-
-### Other commands
-
-| Goal | Command |
-|------|---------|
-| Dev server | `npm install` then `npm run tauri dev` |
-| Production + MSI | `npm run build` (alias: `npm run build:installer`) → MSI under `src-tauri\target\release\bundle\msi\`; frontend is built by Tauri `beforeBuildCommand` (`npm run build:prod`) |
-| Production frontend only | `npm run build:prod` → `dist/` |
-| Tests | `npm test` (Vitest + `cargo test`). Also: `npm run typecheck`, `npm run test:frontend`, `npm run test:rust` |
-
-`src/` is the Vite + TypeScript dashboard; `src-tauri/` is Rust (timer, tray, notifications, persistence). Bundled icon sources live in `assets/`.
 
 ---
 
