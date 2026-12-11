@@ -8,9 +8,12 @@
 #   5. only if "Launch on Windows startup" is on (HKCU Run value "focusdot" exists), points that
 #      value at the new exe and saves the old value to previous-run.txt for rollback.ps1.
 #      StartupApproved and every other Run value are left alone;
-#   6. starts the new exe.
-# The MSI install in C:\Program Files\focusdot stays in place: its Start menu shortcut carries the
-# app id that Windows needs to show focusdot notifications. Undo everything with rollback.ps1.
+#   6. registers the toast app id com.focusdot.desktop under
+#      HKCU\Software\Classes\AppUserModelId (name and icon), so notifications work without the
+#      Start menu shortcut of the old MSI (the exe also does this at every start);
+#   7. starts the new exe.
+# The MSI install in C:\Program Files\focusdot can stay or go: scripts\uninstall-legacy.ps1
+# removes it. Undo this script with rollback.ps1 (only while the MSI is still installed).
 param([switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
 
@@ -39,6 +42,13 @@ Start-Sleep -Milliseconds 500
 New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item $built $exe -Force
 Write-Host "Installed $exe"
+Copy-Item (Join-Path $repo "resources\icon.ico") (Join-Path $target "icon.ico") -Force
+
+$aumidKey = "HKCU:\Software\Classes\AppUserModelId\com.focusdot.desktop"
+New-Item -Force $aumidKey | Out-Null
+Set-ItemProperty $aumidKey -Name DisplayName -Value "focusdot"
+Set-ItemProperty $aumidKey -Name IconUri -Value (Join-Path $target "icon.ico")
+Write-Host "Toast app id registered: $aumidKey"
 
 $current = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).focusdot
 if ($null -ne $current) {

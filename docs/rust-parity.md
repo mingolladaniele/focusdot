@@ -303,3 +303,23 @@ back the Tauri app with the same SHA-256 for all three files and Run / StartupAp
 to before; `install.ps1` again: only the Run value `focusdot` now points at the native exe.
 Memory of the installed build: idle 0.6 MB working set / 1.9 MB private, timer running hidden
 4.8 / 2.1 MB, popup open 18.2 / 5.9 MB.
+
+### Popup next to the tray icon, toasts without the MSI (2026-12-11)
+
+- The popup opens beside the real icon rectangle (`Shell_NotifyIconGetRect`) on the desktop side of
+  the taskbar, 12 px away, with the main button level with the icon: left of it on a right bar,
+  right on a left bar, above on a bottom bar, below on a top bar; clamped to the usable area of the
+  monitor holding the icon; no icon rectangle (overflow) falls back to the cursor. The taskbar side
+  comes from where the icon sits outside the usable area, else from `ABM_GETTASKBARPOS`.
+  T (`icon_edge`, `popup_near_icon` tests for the four edges) + M on the real right-side taskbar:
+  icon 1860..1920 x 939..979, popup 1535..1845 x 889..1009, play button centre at y 959 = icon centre
+  (`docs/ui-p-screens/live/popup-next-to-icon.png`). The strip between icon and popup counts as
+  inside for the 300 ms close: M, cursor moved from the icon to the play button, popup stayed open,
+  closed 0.3 to 0.65 s after leaving.
+- N1: toasts no longer need the MSI Start menu shortcut. The exe registers its AUMID under
+  `HKCU\Software\Classes\AppUserModelId\<aumid>` (DisplayName, IconUri) at every start and
+  install.ps1 does the same. M: test instance with `FOCUSDOT_AUMID=com.focusdot.toasttest` (no
+  shortcut anywhere, `Get-StartApps` empty for it) received `Focus done / 1 min break.` in its toast
+  history; the test key was removed afterwards.
+- `scripts/uninstall-legacy.ps1` (run only after approval, `-DryRun` first) removes the MSI and its
+  leftovers and keeps the data folder.

@@ -1530,6 +1530,7 @@ pub fn run() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         allow_dark_menus();
+        sys::register_aumid();
         TASKBAR_CREATED.with(|c| c.set(RegisterWindowMessageW(w!("TaskbarCreated"))));
         let hinst = GetModuleHandleW(None).unwrap_or_default();
 
