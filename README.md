@@ -2,98 +2,43 @@
 
 # focusdot
 
-Tray-first Pomodoro for Windows. Start a focus block, close the window, and keep working. No browser tab to babysit, no account, no sync.
+Tray-first Pomodoro for Windows. Start a focus block from the tray and keep working. No browser tab, no account, no sync.
 
-## See it in action
+focusdot is a single native exe (Rust, Win32, Direct2D): about 0.5 MB on disk and about 2 MB of private memory while running.
 
-<p align="center">
-  <a href="https://youtu.be/ObeQnt2jrzQ" title="Watch focusdot demo on YouTube">
-    <img src="assets/thumb.png" alt="Watch the focusdot demo on YouTube" width="560" />
-  </a>
-</p>
-
----
-
-## Who it’s for
-
-- **Developers and makers** who want a native timer that respects deep work and does not hijack the taskbar.
-- **Knowledge workers on Windows** who already use the tray for tools they trust and want Pomodoro to behave the same way.
-- **Anyone allergic to “another dashboard”**: presets, stats, and settings are there when you open them; the default mode is quiet.
-
----
-
-## Why focusdot (instead of a web timer or heavy app)
-
-| You want… | focusdot |
-|-----------|----------|
-| State at a glance | Tray icon color shows phase without opening a window |
-| Fast preset starts | Right-click tray: pick a preset or use the dashboard |
-| Motivation, not nagging | Short Windows toasts plus daily stats (minutes, sessions, streak) |
-| Your data, your machine | Everything under `%AppData%\FocusDot\` as JSON (local only) |
-
----
-
-## What you get
-
-- **Presets**: custom focus/break lengths, repeat cycles, optional auto-start of the next focus after break.
-- **Statistics**: sessions today, focus minutes today, streak, weekly totals (updates as you complete focus blocks).
-- **Tray-first UX**: left-click opens the dashboard; right-click has Settings, presets, and timer controls.
-- **Built with Tauri 2**: small footprint, native notifications, real Windows integration.
-
----
+<p align="center"><img src="docs/img/popup.png" alt="focusdot popup next to the tray icon" width="360" /></p>
 
 ## Install
 
-1. Open **[Releases](https://github.com/mingolladaniele/focusdot/releases)** — all versions live at `https://github.com/mingolladaniele/focusdot/releases`. For the newest installer only, use **[Latest release](https://github.com/mingolladaniele/focusdot/releases/latest)**.
-2. Download **`focusdot_<version>_x64_en-US.msi`** (Windows x64).
-3. Run the MSI. focusdot starts in the tray only; look for the circle icon.
-4. Optional: **Settings** in the tray menu, then *Launch on Windows startup*.
+1. Download `focusdot-v0.2.0-windows-x64.zip` from the [latest release](https://github.com/mingolladaniele/focusdot/releases/latest) and extract it.
+2. In the extracted folder run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 
----
+The script copies `focusdot.exe` and `icon.ico` to `%LOCALAPPDATA%\Programs\focusdot-rs`, registers the notification identity under `HKCU`, backs up your data to `Documents\backups\focusdot-<time>` and starts the app. No admin rights and no Visual C++ Redistributable are needed. You can also run `focusdot.exe` directly from any folder.
 
-## Developers
+Coming from the old MSI version (0.1.x)? After installing, run `powershell -ExecutionPolicy Bypass -File uninstall-legacy.ps1` to remove it. Your presets, sessions and settings are kept and used by the new version.
 
-Requires [Node.js](https://nodejs.org/) 20+, [Rust](https://rustup.rs/) stable, and [Tauri 2 Windows prerequisites](https://v2.tauri.app/start/prerequisites/) (WebView2, MSVC Build Tools).
+## Use
 
-### Local development (required workflow)
+- Hover or click the tray icon: a small popup opens next to it with the phase, the remaining time and one main button (start, pause, resume, next). Click to keep it open; it hides when you click elsewhere or press Esc.
+- The gear in the popup opens Settings: presets, auto-start of the next focus, overtime tracking, notifications, launch at startup and the statistics (today, streak, week, month, year).
+- Right-click the tray icon for the menu: start focus or break, pick a preset, Settings, Quit.
+- The tray icon shows the state: a ring when idle or paused, a filled dot while focus, overtime or break run.
+- A Windows notification tells you when a block ends.
 
-The debug build does **not** bundle the UI. It loads the dashboard from the Vite dev server at `http://localhost:5173` (see `src-tauri/tauri.conf.json` → `devUrl`).
+Data lives in `%APPDATA%\com.focusdot.desktop\FocusDot` (JSON files, same format as 0.1.x).
 
-**Do not double-click or run `src-tauri\target\debug\focusdot.exe` by itself.** Without Vite running, the window title shows "focusdot" but the content area stays blank/black.
+## Build from source
 
-From the repo root:
+Requires Rust stable with the MSVC toolchain on Windows.
 
-```bash
-npm install
-npm run tauri dev
+```
+cargo build --release
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
-Keep that terminal open. Vite starts first, then Tauri launches the app. Left-click the tray icon to open the dashboard (the main window starts hidden).
-
-To stop: `Ctrl+C` in the dev terminal.
-
-### Testing with a throwaway profile
-
-Set `FOCUSDOT_DATA_DIR` to keep test sessions out of your real stats. focusdot then reads and writes `history.json`, `presets.json` and `settings.json` in that folder instead of AppData. Quit the running focusdot first, because single-instance mode hands a second launch over to the instance that is already open.
-
-```powershell
-$env:FOCUSDOT_DATA_DIR = "$env:TEMP\focusdot-test"
-& "C:\Program Files\focusdot\focusdot.exe"
-```
-
-### Other commands
-
-| Goal | Command |
-|------|---------|
-| Dev server | `npm install` then `npm run tauri dev` |
-| Production + MSI | `npm run build` (alias: `npm run build:installer`) → MSI under `src-tauri\target\release\bundle\msi\`; frontend is built by Tauri `beforeBuildCommand` (`npm run build:prod`) |
-| Production frontend only | `npm run build:prod` → `dist/` |
-| Tests | `npm test` (Vitest + `cargo test`). Also: `npm run typecheck`, `npm run test:frontend`, `npm run test:rust` |
-
-`src/` is the Vite + TypeScript dashboard; `src-tauri/` is Rust (timer, tray, notifications, persistence). Bundled icon sources live in `assets/`.
-
----
+The exe is `target\release\focusdot.exe`, linked with the static C runtime (`.cargo/config.toml`). `scripts/install.ps1 -SkipBuild` installs the local build; `scripts/measure-memory.ps1` reports its memory use.
 
 ## License
 
-**MIT.** See [`LICENSE`](LICENSE) for the full text.
+MIT, see [LICENSE](LICENSE).

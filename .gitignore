@@ -46,3 +46,8 @@ worktrees/
 
 # ── Local documentation & plans (not published) ──
 docs/
+!docs/
+docs/*
+
+!docs/img/
+target/

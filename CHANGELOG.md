@@ -2,6 +2,24 @@
 
 All notable changes to focusdot are documented here. Releases follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-11
+
+Complete rewrite. Presets, sessions and settings from 0.1.x are read and kept as they are.
+
+### Changed
+
+- **Native Rust, no webview**: one exe on Win32, Direct2D and DirectWrite instead of Tauri and WebView2. Memory drops from about 145-180 MB of private bytes (seven processes) to about 2 MB in one process.
+- **New tray popup**: hover or click the tray icon and a small acrylic popup opens next to it, on any taskbar edge, with the timer and one main button.
+- **Statistics in Settings**: today, sessions, streak, week, month and year.
+- **Thinner tray icon**: 12 px ring with a 1 px stroke at 100%, a filled dot while a block runs.
+- **Notifications without dependencies**: the notification identity is registered under HKCU, so toasts work without the MSI Start menu shortcut.
+- **Install without admin**: `install.ps1` from the release zip; `uninstall-legacy.ps1` removes the old MSI and keeps the data. The exe needs no Visual C++ Redistributable.
+
+### Fixed
+
+- **No silent data loss**: a data file that cannot be read is kept as `<name>.corrupt-<time>` instead of being overwritten, and every save goes through a temp file.
+- **No crash on exit** when Quit is chosen with the popup open.
+
 ## [0.1.11] - 2026-11-28
 
 ### Added
