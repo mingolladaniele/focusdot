@@ -1,5 +1,5 @@
 # Removes the old Tauri focusdot (MSI 0.1.x in C:\Program Files\focusdot) after installing
-# focusdot 0.2 with install.ps1. Your data stays: 0.2 reads the same files.
+# focusdot with focusdot-setup-<version>.exe. Your data stays: 0.2 reads the same files.
 #
 # What it removes:
 #   1. the running Tauri process (only the one in C:\Program Files\focusdot);
@@ -9,14 +9,14 @@
 #   4. the HKCU Run value "focusdot" only if it still points at the Tauri exe, and
 #      previous-run.txt left by early test installs.
 # What it keeps: the data in %APPDATA%\com.focusdot.desktop\FocusDot (the native build uses it),
-# the native build in %LOCALAPPDATA%\Programs\focusdot-rs, its Run value and its toast app id,
+# the native build in %LOCALAPPDATA%\Programs\focusdot, its Run value and its toast app id,
 # every other startup entry.
 # -DryRun prints the plan and changes nothing.
 param([switch]$DryRun)
 $ErrorActionPreference = "Stop"
 
 $tauriDir = "C:\Program Files\focusdot"
-$native = Join-Path $env:LOCALAPPDATA "Programs\focusdot-rs\focusdot.exe"
+$native = Join-Path $env:LOCALAPPDATA "Programs\focusdot\focusdot.exe"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $data = Join-Path $env:APPDATA "com.focusdot.desktop\FocusDot"
 $leftovers = @(
@@ -31,7 +31,7 @@ function Step([string]$what, [scriptblock]$do) {
     if ($DryRun) { Write-Host "[dry run] $what" } else { Write-Host $what; & $do }
 }
 
-if (-not (Test-Path $native)) { throw "Native build not found at ${native}: run scripts\install.ps1 first" }
+if (-not (Test-Path $native)) { throw "Native build not found at ${native}: install focusdot-setup-<version>.exe first" }
 if (-not (Test-Path $data)) { Write-Warning "Data folder $data not found" }
 
 Get-Process focusdot -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tauriDir*" } | ForEach-Object {
