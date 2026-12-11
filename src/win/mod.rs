@@ -1132,6 +1132,7 @@ fn tray_action(id: &str) {
 
 fn quit() {
     let windows = with_app(|a| {
+        a.hide();
         tray_icon(a.tray, NIM_DELETE, None, "");
         (a.main, a.tray)
     });
@@ -1639,5 +1640,8 @@ pub fn run() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        // Drop the Direct2D and DirectWrite objects while COM is still up, not in the
+        // thread-local destructors after `run` returns.
+        drop(APP.with(|a| a.borrow_mut().take()));
     }
 }
