@@ -60,7 +60,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use focusdot::core::{data_dir, Core, WallClock};
-use focusdot::layout::{anchor_bottom_right, clamp_content_height, popup_anchor};
+use focusdot::layout::{clamp_content_height, icon_edge, popup_anchor, popup_near_icon, Rect};
 use focusdot::presets::Preset;
 use focusdot::timer::TimerSnapshot;
 use focusdot::tray_model::{
@@ -236,14 +236,29 @@ impl App {
         self.ui.scroll = self.ui.scroll.clamp(0.0, max);
     }
 
+    /// Tray icon rectangle, or a point at the cursor when the shell does not give one.
+    fn anchor_rect(&self) -> Rect {
+        match self.icon_rect() {
+            Some(r) if r.right > r.left && r.bottom > r.top => Rect {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+            },
+            _ => {
+                let (x, y) = sys::cursor();
+                Rect { left: x, top: y, right: x + 1, bottom: y + 1 }
+            }
+        }
+    }
+
     /// Sizes the popup to its content (at most 640 px and 80% of the usable height) and puts
-    /// it 12 px from the bottom-right corner of the usable area of the monitor that holds the
-    /// tray icon, above the tray as Glance does.
+    /// it next to the tray icon on the desktop side of the taskbar, 12 px away, with the main
+    /// button level with the icon (`popup_near_icon`), inside the usable area of the monitor
+    /// that holds the icon.
     fn fit(&mut self, show: bool) {
-        let screen = match self.icon_rect() {
-            Some(r) => sys::screen_at(((r.left + r.right) / 2, (r.top + r.bottom) / 2)),
-            None => sys::screen_under_cursor(),
-        };
+        let icon = self.anchor_rect();
+        let screen = sys::screen_at(((icon.left + icon.right) / 2, (icon.top + icon.bottom) / 2));
         let scale = screen.scale;
         let h = clamp_content_height(
             f64::from(self.size.1),
@@ -253,7 +268,15 @@ impl App {
         let w = (f64::from(self.size.0) * scale).round() as i32;
         let hh = (h * scale).round() as i32;
         let margin = (POPUP_MARGIN * scale).round() as i32;
-        let (x, y) = anchor_bottom_right(screen.usable, w, hh, margin);
+        let edge = icon_edge(icon, screen.usable, sys::taskbar_edge());
+        let focus = match self.frame.target(Hit::Main) {
+            Some(t) if self.ui.view == View::Popup => (
+                (f64::from(t.r.l + t.r.w() / 2.0) * scale).round() as i32,
+                (f64::from(t.r.t + t.r.h() / 2.0) * scale).round() as i32,
+            ),
+            _ => (w / 2, hh / 2),
+        };
+        let (x, y) = popup_near_icon(icon, edge, screen.usable, (w, hh), focus, margin);
         unsafe {
             let _ = SetWindowPos(
                 self.main,
@@ -292,6 +315,22 @@ impl App {
         self.visible && unsafe { GetWindowRect(self.main, &mut r).is_ok() } && cursor_in(Some(r))
     }
 
+    /// The strip between the icon and the popup (their bounding box), so the way from one to
+    /// the other never counts as leaving.
+    fn over_bridge(&self) -> bool {
+        let mut r = RECT::default();
+        if !self.visible || unsafe { GetWindowRect(self.main, &mut r).is_err() } {
+            return false;
+        }
+        let i = self.anchor_rect();
+        cursor_in(Some(RECT {
+            left: r.left.min(i.left),
+            top: r.top.min(i.top),
+            right: r.right.max(i.right),
+            bottom: r.bottom.max(i.bottom),
+        }))
+    }
+
     /// Runs every 100 ms while the popup is open from a hover (or while the cursor is still
     /// on the icon after a close): closes it 300 ms after the cursor left icon and popup.
     fn hover_tick(&mut self) {
@@ -304,7 +343,7 @@ impl App {
             }
             return;
         }
-        if self.pinned || self.over_icon() || self.over_panel() {
+        if self.pinned || self.over_icon() || self.over_panel() || self.over_bridge() {
             self.outside_since = None;
             return;
         }

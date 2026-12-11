@@ -278,6 +278,11 @@ fn shell_taskbar() -> Option<Taskbar> {
     Some(Taskbar { edge, rect: r })
 }
 
+/// Taskbar edge reported by the shell (bottom when it does not answer).
+pub fn taskbar_edge() -> Edge {
+    shell_taskbar().map_or(Edge::Bottom, |t| t.edge)
+}
+
 /// A monitor with its usable area (taskbar excluded) and its scale.
 #[derive(Clone, Copy)]
 pub struct Screen {
