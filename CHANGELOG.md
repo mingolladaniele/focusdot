@@ -2,6 +2,17 @@
 
 All notable changes to focusdot are documented here. Releases follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-11
+
+### Added
+
+- **Installer**: `focusdot-setup-0.2.1.exe`, per user, no admin rights. focusdot now has a Start menu shortcut, so Windows search finds it, and an uninstall entry in Settings > Apps. Uninstalling keeps your presets, sessions and settings.
+- **Toasts keep their name and icon**: the Start menu shortcut carries the same notification identity (`com.focusdot.desktop`).
+
+### Changed
+
+- Installing over 0.2.0 removes the old `%LOCALAPPDATA%\Programs\focusdot-rs` copy and points "Launch at startup" at the new exe. `install.ps1` is gone.
+
 ## [0.2.0] - 2026-12-11
 
 Complete rewrite. Presets, sessions and settings from 0.1.x are read and kept as they are.

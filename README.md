@@ -10,10 +10,10 @@ focusdot is a single native exe (Rust, Win32, Direct2D): about 0.5 MB on disk an
 
 ## Install
 
-1. Download `focusdot-v0.2.0-windows-x64.zip` from the [latest release](https://github.com/mingolladaniele/focusdot/releases/latest) and extract it.
-2. In the extracted folder run `powershell -ExecutionPolicy Bypass -File install.ps1`.
+1. Download `focusdot-setup-0.2.1.exe` from the [latest release](https://github.com/mingolladaniele/focusdot/releases/latest).
+2. Run it. It installs for your user only, without admin rights, to `%LOCALAPPDATA%\Programs\focusdot`.
 
-The script copies `focusdot.exe` and `icon.ico` to `%LOCALAPPDATA%\Programs\focusdot-rs`, registers the notification identity under `HKCU`, backs up your data to `Documents\backups\focusdot-<time>` and starts the app. No admin rights and no Visual C++ Redistributable are needed. You can also run `focusdot.exe` directly from any folder.
+The installer adds focusdot to the Start menu (so Windows search finds it) and to Settings > Apps, where you can uninstall it. Uninstalling removes the app, the Start menu shortcut and the startup entry; your presets, sessions and settings stay. Installing over 0.2.0 removes the old `%LOCALAPPDATA%\Programs\focusdot-rs` copy and keeps "Launch at startup" as it was. No Visual C++ Redistributable is needed. Launching focusdot while it already runs opens the popup of the running one.
 
 Coming from the old MSI version (0.1.x)? After installing, run `powershell -ExecutionPolicy Bypass -File uninstall-legacy.ps1` to remove it. Your presets, sessions and settings are kept and used by the new version.
 
@@ -37,7 +37,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-The exe is `target\release\focusdot.exe`, linked with the static C runtime (`.cargo/config.toml`). `scripts/install.ps1 -SkipBuild` installs the local build; `scripts/measure-memory.ps1` reports its memory use.
+The exe is `target\release\focusdot.exe`, linked with the static C runtime (`.cargo/config.toml`). `scripts/build-installer.ps1` builds the installer into `target\installer` (needs Inno Setup 6); `scripts/measure-memory.ps1` reports its memory use.
 
 ## License
 
