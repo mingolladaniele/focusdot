@@ -1,7 +1,5 @@
 //! What the tray shows: icon look and pixels, tooltip, and the popup menu model.
 
-use uuid::Uuid;
-
 use crate::presets::Preset;
 use crate::timer::{Phase, TimerSnapshot};
 
@@ -174,25 +172,20 @@ pub fn session_menu_items(snapshot: &TimerSnapshot) -> Vec<(&'static str, &'stat
     }
 }
 
-/// Root menu label for the preset the tray starts with: one duration format everywhere.
+/// Root menu label for the preset the tray starts with; the lengths sit right aligned.
 pub fn quick_start_label(name: &str, focus_minutes: u32, break_minutes: u32) -> String {
-    format!("Start {name} · {focus_minutes}/{break_minutes}")
+    format!("Start {name}	{focus_minutes}/{break_minutes}")
 }
 
-/// Label of a preset inside the "Other presets" submenu.
+/// Label of a preset inside the "Presets" submenu.
 pub fn preset_menu_label(name: &str, focus_minutes: u32, break_minutes: u32) -> String {
-    format!("{name} · {focus_minutes}/{break_minutes}")
-}
-
-/// Presets listed under "Other presets": the quick start preset would be there twice.
-pub fn other_presets(presets: &[Preset], quick_id: Option<Uuid>) -> Vec<&Preset> {
-    presets.iter().filter(|p| Some(p.id) != quick_id).collect()
+    format!("{name}	{focus_minutes}/{break_minutes}")
 }
 
 /// One row of the tray menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Node {
-    Action { id: String, label: String },
+    Action { id: String, label: String, checked: bool },
     Separator,
     Submenu { label: String, items: Vec<Node> },
 }
@@ -201,11 +194,13 @@ fn action(id: &str, label: String) -> Node {
     Node::Action {
         id: id.to_string(),
         label,
+        checked: false,
     }
 }
 
-/// Tray menu for a timer state: the quick start preset and the other presets while idle,
-/// then the session controls, then the window actions and Quit.
+/// Tray menu for a timer state (prototype P): while idle the quick start preset and a
+/// "Presets" submenu with every preset (the quick start one checked), while a session runs
+/// its controls; then Settings and Quit. The popup opens with a left click or a hover.
 pub fn menu_model(
     snapshot: &TimerSnapshot,
     presets: &[Preset],
@@ -219,17 +214,15 @@ pub fn menu_model(
                 quick_start_label(&p.name, p.focus_minutes, p.break_minutes),
             ));
         }
-        let others = other_presets(presets, quick.map(|p| p.id));
-        if !others.is_empty() {
+        if presets.len() > 1 {
             nodes.push(Node::Submenu {
-                label: "Other presets".to_string(),
-                items: others
+                label: "Presets".to_string(),
+                items: presets
                     .iter()
-                    .map(|p| {
-                        action(
-                            &format!("preset:{}", p.id),
-                            preset_menu_label(&p.name, p.focus_minutes, p.break_minutes),
-                        )
+                    .map(|p| Node::Action {
+                        id: format!("preset:{}", p.id),
+                        label: preset_menu_label(&p.name, p.focus_minutes, p.break_minutes),
+                        checked: quick.is_some_and(|q| q.id == p.id),
                     })
                     .collect(),
             });
@@ -239,7 +232,6 @@ pub fn menu_model(
         nodes.push(action(id, label.to_string()));
     }
     nodes.push(Node::Separator);
-    nodes.push(action("dashboard", "Open focusdot".to_string()));
     nodes.push(action("settings", "Settings".to_string()));
     nodes.push(Node::Separator);
     nodes.push(action("exit", "Quit".to_string()));
@@ -249,6 +241,7 @@ pub fn menu_model(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
     use crate::timer::Timer;
 
     fn pixel(img: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
@@ -473,29 +466,12 @@ mod tests {
 
     #[test]
     fn quick_start_row_shows_name_and_durations() {
-        assert_eq!(
-            quick_start_label("Pomodoro", 25, 5),
-            "Start Pomodoro · 25/5"
-        );
+        assert_eq!(quick_start_label("Pomodoro", 25, 5), "Start Pomodoro	25/5");
     }
 
     #[test]
     fn preset_rows_use_the_same_duration_format() {
-        assert_eq!(preset_menu_label("Deep work", 50, 10), "Deep work · 50/10");
-    }
-
-    #[test]
-    fn other_presets_leave_the_quick_start_one_out() {
-        let pomodoro = preset("Pomodoro", 25, 5, 1);
-        let deep = preset("Deep work", 50, 10, 1);
-        let presets = vec![pomodoro.clone(), deep.clone()];
-
-        let others = other_presets(&presets, Some(pomodoro.id));
-        assert_eq!(others.len(), 1);
-        assert_eq!(others[0].name, "Deep work");
-
-        assert!(other_presets(std::slice::from_ref(&pomodoro), Some(pomodoro.id)).is_empty());
-        assert_eq!(other_presets(&presets, None).len(), 2);
+        assert_eq!(preset_menu_label("Deep work", 50, 10), "Deep work	50/10");
     }
 
     fn labels(nodes: &[Node]) -> Vec<String> {
@@ -510,30 +486,25 @@ mod tests {
     }
 
     #[test]
-    fn idle_offers_the_quick_start_and_the_other_presets() {
+    fn idle_offers_the_quick_start_and_every_preset() {
         let presets = vec![preset("25/5", 25, 3, 99), preset("50/8", 50, 8, 99)];
         let quick = presets[0].clone();
         let nodes = menu_model(&Timer::new().snapshot(), &presets, Some(&quick));
         assert_eq!(
             labels(&nodes),
-            vec![
-                "Start 25/5 · 25/3",
-                "Other presets>",
-                "-",
-                "Open focusdot",
-                "Settings",
-                "-",
-                "Quit"
-            ]
+            vec!["Start 25/5	25/3", "Presets>", "-", "Settings", "-", "Quit"]
         );
         let Node::Submenu { items, .. } = &nodes[1] else {
             panic!("expected the presets submenu");
         };
-        let Node::Action { id, label } = &items[0] else {
+        assert_eq!(items.len(), 2);
+        let Node::Action { id, label, checked } = &items[1] else {
             panic!("expected a preset row");
         };
         assert_eq!(id, &format!("preset:{}", presets[1].id));
-        assert_eq!(label, "50/8 · 50/8");
+        assert_eq!(label, "50/8	50/8");
+        assert!(!checked);
+        assert!(matches!(&items[0], Node::Action { checked: true, .. }));
     }
 
     #[test]
@@ -546,15 +517,7 @@ mod tests {
         let nodes = menu_model(&timer.snapshot(), &presets, Some(&quick));
         assert_eq!(
             labels(&nodes),
-            vec![
-                "Pause",
-                "Stop",
-                "-",
-                "Open focusdot",
-                "Settings",
-                "-",
-                "Quit"
-            ]
+            vec!["Pause", "Stop", "-", "Settings", "-", "Quit"]
         );
     }
 
@@ -564,7 +527,7 @@ mod tests {
         let quick = presets[0].clone();
         let nodes = menu_model(&Timer::new().snapshot(), &presets, Some(&quick));
         let labels = labels(&nodes);
-        assert_eq!(labels[0], "Start Solo · 10/5");
+        assert_eq!(labels[0], "Start Solo	10/5");
         assert!(!labels.iter().any(|l| l.ends_with('>')));
     }
 }

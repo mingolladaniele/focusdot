@@ -189,6 +189,55 @@ pub fn digits(snapshot: &TimerSnapshot, quick: Option<&Preset>) -> String {
     }
 }
 
+/// The one word above the popup digits: the quick start preset while idle, then the phase
+/// (`Paused` for a paused focus), with ` · N of M` for a multi-cycle preset.
+pub fn popup_label(snapshot: &TimerSnapshot, quick: Option<&Preset>) -> String {
+    let mut label = match snapshot.phase {
+        Phase::Idle => return quick.map_or_else(|| "No preset".to_string(), |q| q.name.clone()),
+        Phase::Focus if snapshot.running => "Focus".to_string(),
+        Phase::Focus => "Paused".to_string(),
+        Phase::Overtime => "Overtime".to_string(),
+        Phase::Break => "Break".to_string(),
+    };
+    if snapshot.total_cycles > 1 {
+        label = format!(
+            "{label} · {} of {}",
+            snapshot.total_cycles - snapshot.cycles_remaining,
+            snapshot.total_cycles
+        );
+    }
+    label
+}
+
+/// Popup digits: as [`digits`], except overtime reads `+m:ss`.
+pub fn popup_digits(snapshot: &TimerSnapshot, quick: Option<&Preset>) -> String {
+    if snapshot.phase == Phase::Overtime {
+        let s = snapshot.overtime_seconds;
+        return format!("+{}:{:02}", s / 60, s % 60);
+    }
+    digits(snapshot, quick)
+}
+
+/// Whether the popup shows a Stop button next to the main one: whenever there is a session
+/// to end other than by the main button (in overtime Stop also logs the focus).
+pub fn popup_shows_stop(snapshot: &TimerSnapshot) -> bool {
+    match snapshot.phase {
+        Phase::Idle => false,
+        Phase::Focus | Phase::Overtime => true,
+        Phase::Break => snapshot.break_continues_to_focus(),
+    }
+}
+
+/// Lengths of a preset in the settings list: `25 / 5`, plus ` · 2x` for more cycles.
+pub fn preset_lengths(p: &Preset) -> String {
+    let base = format!("{} / {}", p.focus_minutes, p.break_minutes);
+    if p.cycles > 1 {
+        format!("{base} · {}x", p.cycles)
+    } else {
+        base
+    }
+}
+
 /// Countdown in the Settings header, hidden while idle.
 pub fn settings_timer(snapshot: &TimerSnapshot, quick: Option<&Preset>) -> Option<String> {
     if snapshot.phase == Phase::Idle {
@@ -452,5 +501,40 @@ mod tests {
                 PRESET_FORM_ERROR
             );
         }
+    }
+
+    #[test]
+    fn popup_label_digits_and_stop() {
+        let p = preset("Pomodoro", 25, 5, 1);
+        let idle = Timer::new().snapshot();
+        assert_eq!(popup_label(&idle, Some(&p)), "Pomodoro");
+        assert_eq!(popup_label(&idle, None), "No preset");
+        assert_eq!(popup_digits(&idle, Some(&p)), "25:00");
+        assert!(!popup_shows_stop(&idle));
+
+        let focus = Timer::new().start_focus(1, 1, 1, false, true).unwrap();
+        assert_eq!(popup_label(&focus.snapshot(), Some(&p)), "Focus");
+        assert!(popup_shows_stop(&focus.snapshot()));
+        let paused = focus.clone().pause().unwrap();
+        assert_eq!(popup_label(&paused.snapshot(), Some(&p)), "Paused");
+
+        let over = focus.tick(60).timer.tick(192).timer;
+        assert_eq!(popup_label(&over.snapshot(), Some(&p)), "Overtime");
+        assert_eq!(popup_digits(&over.snapshot(), Some(&p)), "+3:12");
+        assert!(popup_shows_stop(&over.snapshot()));
+
+        let last_break = Timer::new().start_focus(1, 1, 1, false, false).unwrap().tick(60).timer;
+        assert_eq!(popup_label(&last_break.snapshot(), Some(&p)), "Break");
+        assert!(!popup_shows_stop(&last_break.snapshot()));
+
+        let multi = Timer::new().start_focus(1, 1, 3, false, false).unwrap().tick(60).timer;
+        assert_eq!(popup_label(&multi.snapshot(), Some(&p)), "Break · 1 of 3");
+        assert!(popup_shows_stop(&multi.snapshot()));
+    }
+
+    #[test]
+    fn preset_lengths_show_cycles_only_when_more_than_one() {
+        assert_eq!(preset_lengths(&preset("A", 25, 5, 1)), "25 / 5");
+        assert_eq!(preset_lengths(&preset("B", 50, 10, 2)), "50 / 10 · 2x");
     }
 }

@@ -137,28 +137,48 @@ pub enum Align {
 pub enum Icon {
     Gear,
     Back,
-    Chevron,
     Pause,
     Skip,
     Check,
     Play,
+    Stop,
+    Plus,
+    /// Check mark of the selected preset (14 px, heavier stroke).
+    Tick,
     Edit,
     Delete,
 }
 
 impl Icon {
-    /// Path data and whether it is stroked (1.8 units, round) rather than filled.
-    fn source(self) -> (&'static [&'static str], bool) {
+    pub const ALL: [Icon; 11] = [
+        Icon::Gear,
+        Icon::Back,
+        Icon::Pause,
+        Icon::Skip,
+        Icon::Check,
+        Icon::Play,
+        Icon::Stop,
+        Icon::Plus,
+        Icon::Tick,
+        Icon::Edit,
+        Icon::Delete,
+    ];
+
+    /// Path data and stroke width in viewBox units (round caps and joins). At 16 px a width
+    /// of 2.1 units is the 1.4 px stroke of the mockup; the 14 px check mark uses 1.6 px.
+    fn source(self) -> (&'static [&'static str], f32) {
         match self {
-            Icon::Gear => (&[icons::GEAR_HUB, icons::GEAR], true),
-            Icon::Back => (&[icons::BACK], true),
-            Icon::Chevron => (&[icons::CHEVRON], true),
-            Icon::Pause => (&[icons::PAUSE], false),
-            Icon::Skip => (&[icons::SKIP], false),
-            Icon::Check => (&[icons::CHECK], false),
-            Icon::Play => (&[icons::PLAY], false),
-            Icon::Edit => (&[icons::EDIT], false),
-            Icon::Delete => (&[icons::DELETE], false),
+            Icon::Gear => (&[icons::GEAR_HUB, icons::GEAR], 2.1),
+            Icon::Back => (&[icons::BACK], 2.1),
+            Icon::Pause => (&[icons::PAUSE], 2.1),
+            Icon::Skip => (&[icons::SKIP], 2.1),
+            Icon::Check => (&[icons::CHECK], 2.1),
+            Icon::Play => (&[icons::PLAY], 2.1),
+            Icon::Stop => (&[icons::STOP], 2.1),
+            Icon::Plus => (&[icons::PLUS], 2.75),
+            Icon::Tick => (&[icons::CHECK], 2.75),
+            Icon::Edit => (&[icons::EDIT], 2.1),
+            Icon::Delete => (&[icons::DELETE], 2.1),
         }
     }
 }
@@ -240,19 +260,9 @@ impl Gfx {
                 None,
             )?;
             let mut icons = HashMap::new();
-            for icon in [
-                Icon::Gear,
-                Icon::Back,
-                Icon::Chevron,
-                Icon::Pause,
-                Icon::Skip,
-                Icon::Check,
-                Icon::Play,
-                Icon::Edit,
-                Icon::Delete,
-            ] {
-                let (paths, stroked) = icon.source();
-                icons.insert(icon, geometry(&factory, paths, !stroked)?);
+            for icon in Icon::ALL {
+                let (paths, _) = icon.source();
+                icons.insert(icon, geometry(&factory, paths, false)?);
             }
             Ok(Self {
                 factory,
@@ -323,11 +333,6 @@ impl Gfx {
     /// Width of `text` in logical px.
     pub fn measure(&self, f: Font, text: &str) -> f32 {
         self.measure_with(f, text, false)
-    }
-
-    /// Width of `text` drawn with tabular figures (as `Prim::Text { tabular: true }`).
-    pub fn measure_nums(&self, f: Font, text: &str) -> f32 {
-        self.measure_with(f, text, true)
     }
 
     fn measure_with(&self, f: Font, text: &str, tabular: bool) -> f32 {
@@ -492,11 +497,7 @@ impl Gfx {
                     * base;
                 rt.SetTransform(&m);
                 brush.SetColor(&d2d_color(*color));
-                if icon.source().1 {
-                    rt.DrawGeometry(geo, brush, 1.8, &self.round);
-                } else {
-                    rt.FillGeometry(geo, brush, None);
-                }
+                rt.DrawGeometry(geo, brush, icon.source().1, &self.round);
             }
             Prim::Circle {
                 cx,

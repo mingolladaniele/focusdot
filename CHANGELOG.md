@@ -2,17 +2,23 @@
 
 All notable changes to focusdot are documented here. Releases follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-11
+
+Complete rewrite. Presets, sessions and settings from 0.1.x are read and kept as they are.
 
 ### Changed
 
-- **Native rewrite**: focusdot is now a single Rust exe on Win32, Direct2D and DirectWrite instead of Tauri and WebView2. Same features, texts, shortcuts, settings and data files (read and written in place). Memory drops from about 350 MB working set and 145 MB private bytes (seven processes) to a few MB in one process.
-- **Thinner tray ring**: the tray circle uses the same diameter and stroke as Glance, 12 px wide with a 1 px ring at 100%.
+- **Native Rust, no webview**: one exe on Win32, Direct2D and DirectWrite instead of Tauri and WebView2. Memory drops from about 145-180 MB of private bytes (seven processes) to about 2 MB in one process.
+- **New tray popup**: hover or click the tray icon and a small acrylic popup opens next to it, on any taskbar edge, with the timer and one main button.
+- **Statistics in Settings**: today, sessions, streak, week, month and year.
+- **Thinner tray icon**: 12 px ring with a 1 px stroke at 100%, a filled dot while a block runs.
+- **Notifications without dependencies**: the notification identity is registered under HKCU, so toasts work without the MSI Start menu shortcut.
+- **Install without admin**: `install.ps1` from the release zip; `uninstall-legacy.ps1` removes the old MSI and keeps the data. The exe needs no Visual C++ Redistributable.
 
 ### Fixed
 
 - **No silent data loss**: a data file that cannot be read is kept as `<name>.corrupt-<time>` instead of being overwritten, and every save goes through a temp file.
-- **Never maximized**: Win+Up and snap requests no longer maximize the window.
+- **No crash on exit** when Quit is chosen with the popup open.
 
 ## [0.1.11] - 2026-11-28
 

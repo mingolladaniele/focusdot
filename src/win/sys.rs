@@ -94,12 +94,6 @@ pub fn light_taskbar() -> bool {
     reg_dword(PERSONALIZE, "SystemUsesLightTheme").is_some_and(|v| v != 0)
 }
 
-/// Whether apps use the light theme (`AppsUseLightTheme`): drives the title bar colour, as the
-/// Tauri window followed the system theme.
-pub fn light_apps() -> bool {
-    reg_dword(PERSONALIZE, "AppsUseLightTheme").is_some_and(|v| v != 0)
-}
-
 /// Autostart as tauri-plugin-autostart (auto-launch 0.5) saw it: the Run value exists and Task
 /// Manager has not disabled it (StartupApproved missing or its last 8 bytes zero).
 pub fn autostart_enabled() -> bool {
@@ -236,7 +230,65 @@ pub fn toast(copy: &NotificationCopy) -> windows::core::Result<()> {
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(toast_xml(copy)))?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(IDENTIFIER))?.Show(&toast)
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(aumid()))?.Show(&toast)
+}
+
+/// AppUserModelID the toasts are sent under: the Tauri identifier, or `FOCUSDOT_AUMID` when set
+/// (a test instance proves the registration below without the MSI shortcut).
+pub fn aumid() -> String {
+    match std::env::var("FOCUSDOT_AUMID") {
+        Ok(v) if !v.is_empty() => v,
+        _ => IDENTIFIER.to_string(),
+    }
+}
+
+/// Registers the AUMID for toasts under `HKCU\Software\Classes\AppUserModelId\<aumid>`
+/// (DisplayName, plus IconUri when `icon.ico` sits next to the exe), so notifications work
+/// without the Start menu shortcut of the old MSI. Writes only what differs.
+pub fn register_aumid() {
+    let key = wide(&format!(r"Software\Classes\AppUserModelId\{}", aumid()));
+    let mut values = vec![("DisplayName", "focusdot".to_string())];
+    if let Some(ico) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("icon.ico")))
+        .filter(|p| p.exists())
+    {
+        values.push(("IconUri", ico.display().to_string()));
+    }
+    for (name, value) in values {
+        if reg_string(&key, name).as_deref() == Some(value.as_str()) {
+            continue;
+        }
+        let (n, v) = (wide(name), wide(&value));
+        unsafe {
+            let _ = RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(key.as_ptr()),
+                PCWSTR(n.as_ptr()),
+                REG_SZ.0,
+                Some(v.as_ptr().cast()),
+                (v.len() * 2) as u32,
+            );
+        }
+    }
+}
+
+fn reg_string(key: &[u16], name: &str) -> Option<String> {
+    let n = wide(name);
+    let mut buf = vec![0u16; 1024];
+    let mut size = (buf.len() * 2) as u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(n.as_ptr()),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    (r == ERROR_SUCCESS).then(|| String::from_utf16_lossy(&buf[..(size as usize / 2).saturating_sub(1)]))
 }
 
 pub fn trim_memory() {
@@ -284,6 +336,11 @@ fn shell_taskbar() -> Option<Taskbar> {
     Some(Taskbar { edge, rect: r })
 }
 
+/// Taskbar edge reported by the shell (bottom when it does not answer).
+pub fn taskbar_edge() -> Edge {
+    shell_taskbar().map_or(Edge::Bottom, |t| t.edge)
+}
+
 /// A monitor with its usable area (taskbar excluded) and its scale.
 #[derive(Clone, Copy)]
 pub struct Screen {
@@ -310,7 +367,11 @@ fn screen_of(mon: HMONITOR) -> Screen {
 
 /// The monitor under the cursor (the one holding the tray icon).
 pub fn screen_under_cursor() -> Screen {
-    let (x, y) = cursor();
+    screen_at(cursor())
+}
+
+/// The monitor holding a screen point.
+pub fn screen_at((x, y): (i32, i32)) -> Screen {
     screen_of(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) })
 }
 
