@@ -1,6 +1,5 @@
-# Removes the old Tauri focusdot (MSI 0.1.x in C:\Program Files\focusdot) once the native build is
-# installed with install.ps1 and approved. Run it only after that OK: afterwards rollback.ps1 has
-# nothing to go back to.
+# Removes the old Tauri focusdot (MSI 0.1.x in C:\Program Files\focusdot) after installing
+# focusdot 0.2 with install.ps1. Your data stays: 0.2 reads the same files.
 #
 # What it removes:
 #   1. the running Tauri process (only the one in C:\Program Files\focusdot);
@@ -8,7 +7,7 @@
 #   3. what the MSI or the WebView may leave behind: C:\Program Files\focusdot, the Start menu
 #      folder "focusdot", the WebView2 cache %LOCALAPPDATA%\com.focusdot.desktop (EBWebView);
 #   4. the HKCU Run value "focusdot" only if it still points at the Tauri exe, and
-#      previous-run.txt of install.ps1 (it points at the Tauri exe).
+#      previous-run.txt left by early test installs.
 # What it keeps: the data in %APPDATA%\com.focusdot.desktop\FocusDot (the native build uses it),
 # the native build in %LOCALAPPDATA%\Programs\focusdot-rs, its Run value and its toast app id,
 # every other startup entry.

@@ -1,34 +1,39 @@
-# Installs the native Rust build of focusdot next to the current (Tauri) install, for trying it out.
+# Installs focusdot for the current user, no administrator rights needed.
+#
+# Run it from the release zip (focusdot.exe and icon.ico next to this script) or from a clone of
+# the repo (it builds target\release\focusdot.exe first; skip the build with -SkipBuild).
 #
 # What it does, in order:
-#   1. builds target\release\focusdot.exe (skip with -SkipBuild);
-#   2. backs up the data folder to Documents\backups\focusdot-<timestamp>;
-#   3. copies the exe to %LOCALAPPDATA%\Programs\focusdot-rs;
-#   4. stops the running focusdot (both builds share one single-instance lock);
-#   5. only if "Launch on Windows startup" is on (HKCU Run value "focusdot" exists), points that
-#      value at the new exe and saves the old value to previous-run.txt for rollback.ps1.
-#      StartupApproved and every other Run value are left alone;
-#   6. registers the toast app id com.focusdot.desktop under
-#      HKCU\Software\Classes\AppUserModelId (name and icon), so notifications work without the
-#      Start menu shortcut of the old MSI (the exe also does this at every start);
-#   7. starts the new exe.
-# The MSI install in C:\Program Files\focusdot can stay or go: scripts\uninstall-legacy.ps1
-# removes it. Undo this script with rollback.ps1 (only while the MSI is still installed).
+#   1. backs up the data folder to Documents\backups\focusdot-<timestamp>;
+#   2. stops the running focusdot and copies the exe and icon to %LOCALAPPDATA%\Programs\focusdot-rs;
+#   3. registers the toast app id com.focusdot.desktop under HKCU\Software\Classes\AppUserModelId
+#      (the exe also does this at every start), so notifications need no Start menu shortcut;
+#   4. only if "Launch at startup" is on (HKCU Run value "focusdot" exists), points that value at
+#      the new exe. StartupApproved and every other Run value are left alone;
+#   5. starts focusdot (tray only: look for the circle icon).
+# An old MSI install (0.1.x) can be removed afterwards with scripts\uninstall-legacy.ps1.
 param([switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
 
-$repo = Split-Path $PSScriptRoot -Parent
+$here = $PSScriptRoot
+$repo = Split-Path $here -Parent
 $target = Join-Path $env:LOCALAPPDATA "Programs\focusdot-rs"
 $exe = Join-Path $target "focusdot.exe"
 $data = Join-Path $env:APPDATA "com.focusdot.desktop\FocusDot"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 
-if (-not $SkipBuild) {
-    Push-Location $repo
-    try { cargo build --release; if ($LASTEXITCODE) { throw "cargo build failed" } } finally { Pop-Location }
+if (Test-Path (Join-Path $here "focusdot.exe")) {
+    $built = Join-Path $here "focusdot.exe"
+    $icon = Join-Path $here "icon.ico"
+} else {
+    if (-not $SkipBuild) {
+        Push-Location $repo
+        try { cargo build --release; if ($LASTEXITCODE) { throw "cargo build failed" } } finally { Pop-Location }
+    }
+    $built = Join-Path $repo "target\release\focusdot.exe"
+    $icon = Join-Path $repo "resources\icon.ico"
+    if (-not (Test-Path $built)) { throw "missing $built, run without -SkipBuild" }
 }
-$built = Join-Path $repo "target\release\focusdot.exe"
-if (-not (Test-Path $built)) { throw "missing $built, run without -SkipBuild" }
 
 if (Test-Path $data) {
     $backup = Join-Path ([Environment]::GetFolderPath("MyDocuments")) ("backups\focusdot-" + (Get-Date -Format "yyyy-MM-dd-HHmmss"))
@@ -41,8 +46,8 @@ Get-Process focusdot -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item $built $exe -Force
+if (Test-Path $icon) { Copy-Item $icon (Join-Path $target "icon.ico") -Force }
 Write-Host "Installed $exe"
-Copy-Item (Join-Path $repo "resources\icon.ico") (Join-Path $target "icon.ico") -Force
 
 $aumidKey = "HKCU:\Software\Classes\AppUserModelId\com.focusdot.desktop"
 New-Item -Force $aumidKey | Out-Null
@@ -52,13 +57,11 @@ Write-Host "Toast app id registered: $aumidKey"
 
 $current = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).focusdot
 if ($null -ne $current) {
-    $saved = Join-Path $target "previous-run.txt"
-    if (-not (Test-Path $saved)) { Set-Content -Path $saved -Value $current -NoNewline -Encoding utf8 }
     Set-ItemProperty $runKey -Name focusdot -Value "$exe "
-    Write-Host "Startup entry now points at the native build (old value saved in $saved)"
+    Write-Host "Startup entry points at $exe"
 } else {
-    Write-Host "Launch on Windows startup is off: startup entries untouched"
+    Write-Host "Launch at startup is off: startup entries untouched"
 }
 
 Start-Process $exe
-Write-Host "focusdot (native) is running. To go back: scripts\rollback.ps1"
+Write-Host "focusdot is running in the tray."

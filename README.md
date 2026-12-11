@@ -2,83 +2,43 @@
 
 # focusdot
 
-Tray-first Pomodoro for Windows. Start a focus block, close the window, and keep working. No browser tab to babysit, no account, no sync.
+Tray-first Pomodoro for Windows. Start a focus block from the tray and keep working. No browser tab, no account, no sync.
 
-## See it in action
+focusdot is a single native exe (Rust, Win32, Direct2D): about 0.5 MB on disk and about 2 MB of private memory while running.
 
-<p align="center">
-  <a href="https://youtu.be/ObeQnt2jrzQ" title="Watch focusdot demo on YouTube">
-    <img src="assets/thumb.png" alt="Watch the focusdot demo on YouTube" width="560" />
-  </a>
-</p>
-
----
-
-## Who it’s for
-
-- **Developers and makers** who want a native timer that respects deep work and does not hijack the taskbar.
-- **Knowledge workers on Windows** who already use the tray for tools they trust and want Pomodoro to behave the same way.
-- **Anyone allergic to “another dashboard”**: presets, stats, and settings are there when you open them; the default mode is quiet.
-
----
-
-## Why focusdot (instead of a web timer or heavy app)
-
-| You want… | focusdot |
-|-----------|----------|
-| State at a glance | Tray icon color shows phase without opening a window |
-| Fast preset starts | Right-click tray: pick a preset or use the dashboard |
-| Motivation, not nagging | Short Windows toasts plus daily stats (minutes, sessions, streak) |
-| Your data, your machine | Everything under `%AppData%\com.focusdot.desktop\FocusDot\` as JSON (local only) |
-
----
-
-## What you get
-
-- **Presets**: custom focus/break lengths, repeat cycles, optional auto-start of the next focus after break.
-- **Statistics**: sessions today, focus minutes today, streak, weekly totals (updates as you complete focus blocks).
-- **Tray-first UX**: left-click opens the dashboard; right-click has Settings, presets, and timer controls.
-- **Native Windows app**: one small Rust exe (Win32, Direct2D, DirectWrite), no WebView, a few MB of memory.
-
----
+<p align="center"><img src="docs/img/popup.png" alt="focusdot popup next to the tray icon" width="360" /></p>
 
 ## Install
 
-1. Open **[Releases](https://github.com/mingolladaniele/focusdot/releases)** — all versions live at `https://github.com/mingolladaniele/focusdot/releases`. For the newest installer only, use **[Latest release](https://github.com/mingolladaniele/focusdot/releases/latest)**.
-2. Download **`focusdot_<version>_x64_en-US.msi`** (Windows x64).
-3. Run the MSI. focusdot starts in the tray only; look for the circle icon.
-4. Optional: **Settings** in the tray menu, then *Launch on Windows startup*.
+1. Download `focusdot-v0.2.0-windows-x64.zip` from the [latest release](https://github.com/mingolladaniele/focusdot/releases/latest) and extract it.
+2. In the extracted folder run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 
----
+The script copies `focusdot.exe` and `icon.ico` to `%LOCALAPPDATA%\Programs\focusdot-rs`, registers the notification identity under `HKCU`, backs up your data to `Documents\backups\focusdot-<time>` and starts the app. No admin rights and no Visual C++ Redistributable are needed. You can also run `focusdot.exe` directly from any folder.
 
-## Developers
+Coming from the old MSI version (0.1.x)? After installing, run `powershell -ExecutionPolicy Bypass -File uninstall-legacy.ps1` to remove it. Your presets, sessions and settings are kept and used by the new version.
 
-Requires [Rust](https://rustup.rs/) stable with the MSVC toolchain (Visual Studio Build Tools).
+## Use
 
-| Goal | Command |
-|------|---------|
-| Run a debug build | `cargo run` |
-| Release exe | `cargo build --release` → `targeteleaseocusdot.exe` |
-| Tests and lint | `cargo test` and `cargo clippy --all-targets` |
-| Memory of the running app | `scripts\measure-memory.ps1` |
+- Hover or click the tray icon: a small popup opens next to it with the phase, the remaining time and one main button (start, pause, resume, next). Click to keep it open; it hides when you click elsewhere or press Esc.
+- The gear in the popup opens Settings: presets, auto-start of the next focus, overtime tracking, notifications, launch at startup and the statistics (today, streak, week, month, year).
+- Right-click the tray icon for the menu: start focus or break, pick a preset, Settings, Quit.
+- The tray icon shows the state: a ring when idle or paused, a filled dot while focus, overtime or break run.
+- A Windows notification tells you when a block ends.
 
-`src/` holds the platform independent logic (timer, presets, history, stats, tray and view models, all unit tested); `src/win/` is the Windows shell (tray, window, Direct2D drawing, registry, toasts). `docs/rust-parity.md` lists every behaviour carried over from the Tauri build 0.1.11.
+Data lives in `%APPDATA%\com.focusdot.desktop\FocusDot` (JSON files, same format as 0.1.x).
 
-### Trying the native build on a machine with the MSI installed
+## Build from source
 
-`scripts\install.ps1` builds the release exe, backs up the data folder to `Documentsackups`, copies the exe to `%LOCALAPPDATA%\Programsocusdot-rs`, stops the running focusdot and starts the new one. It changes the startup entry only if *Launch on Windows startup* is on, and saves the old value. `scriptsollback.ps1` restores that value and starts the MSI build again. Both builds use the same data files. Keep the MSI installed: its Start menu shortcut is what lets Windows show focusdot notifications.
+Requires Rust stable with the MSVC toolchain on Windows.
 
-### Testing with a throwaway profile
-
-Set `FOCUSDOT_DATA_DIR` to keep test sessions out of your real stats. focusdot then reads and writes `history.json`, `presets.json` and `settings.json` in that folder instead of AppData. Quit the running focusdot first, because single-instance mode hands a second launch over to the instance that is already open.
-
-```powershell
-$env:FOCUSDOT_DATA_DIR = "$env:TEMPocusdot-test"
-cargo run
+```
+cargo build --release
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
----
+The exe is `target\release\focusdot.exe`, linked with the static C runtime (`.cargo/config.toml`). `scripts/install.ps1 -SkipBuild` installs the local build; `scripts/measure-memory.ps1` reports its memory use.
 
 ## License
 
-**MIT.** See [`LICENSE`](LICENSE) for the full text.
+MIT, see [LICENSE](LICENSE).

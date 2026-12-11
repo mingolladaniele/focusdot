@@ -1,4 +1,4 @@
-//! Layout and look of the tray popup (prototype P, `docs/ui-minimal-mockup-v3`): a 248 x 96
+//! Layout and look of the tray popup: a 248 x 96
 //! panel with the time and two or three icon buttons, and the settings in the same panel,
 //! 300 px wide. Colours, sizes and strokes follow Glance (`glance/src/ui.rs`): Windows 11
 //! transient acrylic, Segoe UI Variable, 32 x 32 icon buttons with 4 px corners.
