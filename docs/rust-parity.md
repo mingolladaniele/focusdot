@@ -290,3 +290,16 @@ Memory (`scripts/measure-memory.ps1`, release builds, test instance, mean of 20 
 
 install.ps1 and rollback.ps1 do not depend on the UI (exe name, data folder, Run value, single
 instance lock are unchanged). They were not run here, since both stop every running focusdot.
+
+### Installed build check (2026-12-11)
+
+`scripts/install.ps1` over the real install (Tauri 0.1.11), real data: the native build started,
+Settings showed the real history (Month 11h = 698 min, Today, Week and Streak 0, as computed from
+history.json). Session locked, so driven with posted messages and PrintWindow
+(`docs/ui-p-screens/live/`): temporary preset 1/1, start, pause, resume, stop, overtime with the
+`Overtime` toast received (toast history), Finish logged 2 min, break, tray menu, preset deleted.
+The data files were then restored from the backup taken before; `scripts/rollback.ps1` brought
+back the Tauri app with the same SHA-256 for all three files and Run / StartupApproved identical
+to before; `install.ps1` again: only the Run value `focusdot` now points at the native exe.
+Memory of the installed build: idle 0.6 MB working set / 1.9 MB private, timer running hidden
+4.8 / 2.1 MB, popup open 18.2 / 5.9 MB.
