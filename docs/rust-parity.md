@@ -192,3 +192,101 @@ Tauri 0.1.11 installed (7 processes with WebView2), Rust release build (1 proces
 - Window open on the timer view: Rust 18.6 MB and 8.1 MB.
 
 The Rust build drops its Direct2D target and trims its working set when the window hides, so private bytes is the fairer comparison.
+
+## 11. UI prototype P (branch rust-ui-minimal): where each function lives now
+
+The main window is gone. Everything is in a Glance-style tray popup (`src/win/ui.rs`, `src/win/mod.rs`):
+248 x 96 with the time and the state buttons, and the settings in the same popup, 300 wide.
+Spec: section P of `docs/ui-minimal-mockup-v3/index.html`, version with the digits.
+Screenshots of the real build: `docs/ui-p-screens/` (PrintWindow, the session was locked, so the
+acrylic blur is replaced by a flat #545456 backdrop under the 55% tint).
+
+Verified with a test instance only (`target/debug/focusdot.exe`, `FOCUSDOT_DATA_DIR` in a temp
+folder, `FOCUSDOT_INSTANCE=test`, `FOCUSDOT_REGISTRY_ROOT=Software\focusdot-test`), driven by posted
+messages: M below means that harness, T `cargo test`, R code review.
+
+Process and window
+- P1 Second launch: shows the popup pinned. M: second process exited 0, popup visible.
+- P2 Starts hidden, tray only. M.
+- P3 to P7, P10: replaced by the popup: WS_POPUP, tool window (no taskbar button), topmost, no title
+  bar, DWM transient acrylic, rounded corners, dark mode. 248 x 96 logical; settings 300 x content
+  (about 530), capped at min(640, 80% of the usable height) with a scrollbar (the preset form).
+  M: 310 x 120 px and 375 x 663 px at 125%; form open 375 x 800 px with scrollbar.
+- P5 Close: Esc, a click outside, or a click on the tray icon. M: all three hide the popup; the
+  click that closes it does not reopen it (400 ms guard, as Glance).
+- P8 Placement: 12 px from the bottom-right corner of the usable area of the monitor that holds the
+  tray icon (`anchor_bottom_right` now takes the margin). T (layout tests) + R.
+- P9 Height changes keep the bottom edge in place. M: settings and form grew upwards.
+- P11 No context menu in the popup. R.
+- P12 Quit removes the icon and ends the process. M: exit code 0 also with the popup open (fixed a
+  0xC000000D exit: Direct2D objects are now released before the message loop returns).
+- P13 TaskbarCreated: unchanged. R.
+
+Data, timer, notifications: D1 to D8, T1 to T10, N1 to N5 unchanged (T, 57 tests). New:
+- Stop in the popup during overtime logs the focus and ends the session without a break
+  (`Core::end_session`); the main button (check) is still Finish focus = log and start the break. T.
+- Selecting a preset in Settings makes it the quick start one without starting it
+  (`Core::select_preset`). T + M: lastUsedId changed in presets.json.
+
+Tray
+- Y1 to Y3 icon, theme, tooltip: unchanged. T.
+- Y4 Left click: opens the popup pinned (click again, Esc or click outside closes it). M.
+- New: hover. Cursor resting 400 ms on the icon opens the popup unpinned; it closes 300 ms after the
+  cursor leaves icon and popup; a click inside pins it. R (copied from glance/src/main.rs); M only
+  the negative case (tray mouse move with the cursor elsewhere does not open it): a locked session
+  cannot move the cursor onto the icon, try it by hand.
+- Y5 Menu anchoring: unchanged. T.
+- Y6 Idle menu: `Start <name>` with `F/B` right aligned, `Presets >` with every preset (quick start
+  one checked, omitted with a single preset). T + M (`11-menu-idle.png`).
+- Y7 Session rows: unchanged (Pause/Resume, Stop, Start focus now, End break, Finish focus). T + M
+  (`12-menu-focus.png`).
+- Y8 Then Settings and Quit. `Open focusdot` is gone: the left click opens the popup.
+
+Popup (was the timer card)
+- U1 Label, digits (Segoe UI Variable Display 40 light, tabular), icon buttons 32 x 32: first the
+  state action, then Stop when there is a session to stop, the gear always last. M (`01` to `05`).
+- U2 Label: preset name when idle, then Focus / Paused / Break / Overtime (red), ` · N of M` for
+  multi-cycle presets. T (`popup_label`).
+- U3 Digits: quick start length, countdown, `+m:ss` in overtime, grey when paused. T + M.
+- U4 Progress rail: removed, the mockup has none (information only, no function).
+- U5 Main button: play / pause / resume / skip (Start focus now) / check (End break, Finish focus),
+  tooltip with the old label; disabled play with tooltip `Create a preset first` without presets;
+  400 ms double-click guard kept. T (`main_action_for`) + M.
+- U6 Stop: Focus, paused Focus, Overtime, a Break that continues to focus. T (`popup_shows_stop`).
+- U7, U8 Chips: replaced by the preset list in Settings (click = select, check mark) and the tray
+  `Presets >` submenu (click = start). M.
+- U9 Stats: Settings > Focus history (Today, Week, Month, Streak with its tooltip). M.
+- U10 Stats refresh on activation and after a logged focus. R + M.
+
+Settings (same popup)
+- S1 Gear opens it, back arrow and Esc return to the popup. M.
+- S2 Running countdown at the right of the header (`24:59 · paused`); when idle it shows
+  `focusdot v<version>` there instead (S13 footer). M (`06-settings.png`).
+- S3 Behavior: Auto-start next focus, Overtime tracking (hint as tooltip), Notifications, Launch at
+  startup; Windows 11 toggles, whole row clickable, 0.2 s slide. M.
+- S4 Launch at startup: same registry code (`sys::set_autostart`), not exercised in this round. R.
+- S5 Reset history: first click arms (`Delete all history?`, red row, 3 s), second deletes. M
+  (`10-settings-reset-armed.png`).
+- S6 Presets section always expanded (no collapsible card any more).
+- S7 Rows: check on the quick start preset, name, `25 / 5` (` · 2x` for cycles); hovering shows edit
+  and delete. M.
+- S8 Edit: opens the form filled, title `Edit <name>`, name in the accent colour. R.
+- S9 Delete: inline `Delete "<name>"?` with Delete and Cancel. M (`09-settings-delete-confirm.png`).
+- S10 `+ Add preset` opens the form (Name, Focus, Break, Cycles, Save preset, Cancel); Enter saves;
+  errors under the form. M: typed `Reading`, Enter, presets.json gained `Reading` 25/5/1
+  (`08-settings-add-preset.png`).
+- S11, S12 Number fields Up/Down, digits only; Tab order and Enter/Space: unchanged code. R.
+  The EDIT controls now sit outside the client area (GDI cannot paint on acrylic) and the popup
+  draws their text, caret and selection; a click places the caret.
+- S14 Saving or deleting a preset refreshes the list, the popup and the tray menu. M.
+
+Look: Glance palette (white at 100/79/54/36%, hover 7%, pressed 10%, accent #60cdff, overtime
+#ff8a80), Segoe UI Variable, 1.4 px stroked icons. L4: only the switch transition is left.
+
+Memory (`scripts/measure-memory.ps1`, release builds, test instance, mean of 20 samples):
+- Idle, hidden: rust-rewrite 1.1 MB working set / 2.2 MB private; UI P 0.9 MB / 1.9 MB.
+- Timer running, hidden: rust-rewrite 5.2 MB / 2.7 MB; UI P 5.0 MB / 2.2 MB.
+- Timer running, window or popup open: rust-rewrite 20.4 MB / 8.9 MB; UI P 18.3 MB / 5.9 MB.
+
+install.ps1 and rollback.ps1 do not depend on the UI (exe name, data folder, Run value, single
+instance lock are unchanged). They were not run here, since both stop every running focusdot.
